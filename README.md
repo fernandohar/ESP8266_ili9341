@@ -37,6 +37,19 @@ These are the current features provided in the project:
   - Grocery store for purchasing food, food eaten shows progress.
   - Resetting to clear/wipe persisted progress
 
+## Screenshots
+
+### Hub / main menu
+![Hub map preview](GameBase/assets/hub_map_lcd_preview.png)
+
+### Pet home
+![Pet Totoro home](GameBase/assets/pet_totoro_bg_preview.png)
+
+### Mini-games
+![Acorn Catch preview](GameBase/assets/acorn_catch_bg_preview.png)
+![Whack-a-Mole preview](GameBase/assets/whackamole_bg_preview.png)
+![Cat Bus Cross preview](GameBase/assets/catbus_cross_bg_preview.png)
+
 Possible Future development (subject to changes):
   - Hardware (custom PCB)
     - Power management

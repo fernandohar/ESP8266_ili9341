@@ -20,6 +20,19 @@ launches seven mini-games plus a Settings screen with touch calibration.
 | **Coin Reward**            | Shared payout screen. Every mini-game exits through it, banking and announcing the coins earned before returning home.                                               |
 | **Settings**               | Touch calibration (see below).                                                                                                                                       |
 
+## Screenshots
+
+### Hub / main menu
+![Hub map on LCD preview](assets/hub_map_lcd_preview.png)
+
+### Pet home
+![Pet Totoro home preview](assets/pet_totoro_bg_preview.png)
+
+### Mini-games
+![Acorn Catch background preview](assets/acorn_catch_bg_preview.png)
+![Whack-a-Mole background preview](assets/whackamole_bg_preview.png)
+![Cat Bus Cross background preview](assets/catbus_cross_bg_preview.png)
+
 
 > For contributors / AI agents: see `[AGENTS.md](AGENTS.md)` for the asset
 > (sprite/background) generation pipeline and the rendering rules
