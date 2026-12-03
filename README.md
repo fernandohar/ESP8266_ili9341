@@ -48,6 +48,35 @@ These are the current features provided in the project:
 ### Simulator screenshot
 ![Totoro running in the simulator](GameBase/assets/readme_simulator_screenshot.jpg)
 
+## Quick start (simulator)
+
+The full setup guide lives in [`GameBase/README.md`](GameBase/README.md). To run
+the simulator quickly:
+
+```bash
+cd GameBase
+pio run -e esp32-wroom
+```
+
+Then start Wokwi from VS Code (**Wokwi: Start Simulator**) or the Wokwi CLI.
+
+## Hardware choices
+
+This project currently targets **ESP32 + ILI9341 TFT + touch panel**:
+
+- **Physical build (default):** `esp32-hw`
+  - Display: ILI9341
+  - Touch: XPT2046 resistive touch (SPI)
+- **Simulator build:** `esp32-wroom`
+  - Display: Wokwi virtual ILI9341
+  - Touch: FT6206 capacitive touch emulation (I2C)
+
+For wiring, calibration, and full platform notes, see:
+
+- [`GameBase/README.md`](GameBase/README.md)
+- [`GameBase/docs/images/wiring_display.png`](GameBase/docs/images/wiring_display.png)
+- [`GameBase/docs/images/wiring_buttons.png`](GameBase/docs/images/wiring_buttons.png)
+
 Possible Future development (subject to changes):
   - Hardware (custom PCB)
     - Power management
