@@ -39,16 +39,14 @@ These are the current features provided in the project:
 
 ## Screenshots
 
-### Hub / main menu
-![Hub map preview](GameBase/assets/hub_map_lcd_preview.png)
+### Prototype (hardware)
+![ESP32 handheld prototype wiring photo](GameBase/assets/readme_prototype_photo.jpg)
 
-### Pet home
-![Pet Totoro home](GameBase/assets/pet_totoro_bg_preview.png)
+### Prototype screen (real device)
+![Totoro running on the real prototype display](GameBase/assets/readme_prototype_screen.jpg)
 
-### Mini-games
-![Acorn Catch preview](GameBase/assets/acorn_catch_bg_preview.png)
-![Whack-a-Mole preview](GameBase/assets/whackamole_bg_preview.png)
-![Cat Bus Cross preview](GameBase/assets/catbus_cross_bg_preview.png)
+### Simulator screenshot
+![Totoro running in the simulator](GameBase/assets/readme_simulator_screenshot.jpg)
 
 Possible Future development (subject to changes):
   - Hardware (custom PCB)

@@ -22,16 +22,14 @@ launches seven mini-games plus a Settings screen with touch calibration.
 
 ## Screenshots
 
-### Hub / main menu
-![Hub map on LCD preview](assets/hub_map_lcd_preview.png)
+### Prototype (hardware)
+![ESP32 handheld prototype wiring photo](assets/readme_prototype_photo.jpg)
 
-### Pet home
-![Pet Totoro home preview](assets/pet_totoro_bg_preview.png)
+### Prototype screen (real device)
+![Totoro running on the real prototype display](assets/readme_prototype_screen.jpg)
 
-### Mini-games
-![Acorn Catch background preview](assets/acorn_catch_bg_preview.png)
-![Whack-a-Mole background preview](assets/whackamole_bg_preview.png)
-![Cat Bus Cross background preview](assets/catbus_cross_bg_preview.png)
+### Simulator screenshot
+![Totoro running in the simulator](assets/readme_simulator_screenshot.jpg)
 
 
 > For contributors / AI agents: see `[AGENTS.md](AGENTS.md)` for the asset
