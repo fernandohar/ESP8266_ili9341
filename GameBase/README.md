@@ -20,6 +20,17 @@ launches seven mini-games plus a Settings screen with touch calibration.
 | **Coin Reward**            | Shared payout screen. Every mini-game exits through it, banking and announcing the coins earned before returning home.                                               |
 | **Settings**               | Touch calibration (see below).                                                                                                                                       |
 
+## Screenshots
+
+### Prototype (hardware)
+![ESP32 handheld prototype wiring photo](assets/readme_prototype_photo.jpg)
+
+### Prototype screen (real device)
+![Totoro running on the real prototype display](assets/readme_prototype_screen.jpg)
+
+### Simulator screenshot
+![Totoro running in the simulator](assets/readme_simulator_screenshot.jpg)
+
 
 > For contributors / AI agents: see `[AGENTS.md](AGENTS.md)` for the asset
 > (sprite/background) generation pipeline and the rendering rules

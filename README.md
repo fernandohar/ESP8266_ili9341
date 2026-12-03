@@ -37,6 +37,17 @@ These are the current features provided in the project:
   - Grocery store for purchasing food, food eaten shows progress.
   - Resetting to clear/wipe persisted progress
 
+## Screenshots
+
+### Prototype (hardware)
+![ESP32 handheld prototype wiring photo](GameBase/assets/readme_prototype_photo.jpg)
+
+### Prototype screen (real device)
+![Totoro running on the real prototype display](GameBase/assets/readme_prototype_screen.jpg)
+
+### Simulator screenshot
+![Totoro running in the simulator](GameBase/assets/readme_simulator_screenshot.jpg)
+
 Possible Future development (subject to changes):
   - Hardware (custom PCB)
     - Power management
