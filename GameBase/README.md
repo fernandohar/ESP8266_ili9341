@@ -20,6 +20,17 @@ launches seven mini-games plus a Settings screen with touch calibration.
 | **Coin Reward**            | Shared payout screen. Every mini-game exits through it, banking and announcing the coins earned before returning home.                                               |
 | **Settings**               | Touch calibration (see below).                                                                                                                                       |
 
+## Screenshots
+
+### Prototype (hardware)
+![ESP32 handheld prototype wiring photo](assets/readme_prototype_photo.jpg)
+
+### Prototype screen (real device)
+![Totoro running on the real prototype display](assets/readme_prototype_screen.jpg)
+
+### Simulator screenshot
+![Totoro running in the simulator](assets/readme_simulator_screenshot.jpg)
+
 
 **Forest Descent** — Pick Easy or Hard with Left/Right and Home, or tap a mode.
 Hold Left/Right or touch either half of the screen to run. Walk off a branch to
