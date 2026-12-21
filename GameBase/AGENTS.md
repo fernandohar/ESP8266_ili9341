@@ -158,7 +158,8 @@ drawBackgroundAsset(&acorn_catch_bg);   // one-time full repaint
 Tiled backgrounds can use `setBackgroundTileAsset(&grass_tile)` when converted.
 
 Already migrated in-tree (8-bit indexed): `sprite_totoro_baby.h`, `sprite_acorn.h`,
-`image_acorn_catch_bg.h`. Flash usage dropped ~85 KB vs the prior RGB565 versions.
+`image_acorn_catch_bg.h`, `image_pet_forest.h` (row RLE). Flash usage dropped
+~85 KB vs the prior RGB565 versions on those backgrounds.
 
 ### Purpose-built generators (wrap the core converter)
 
@@ -173,6 +174,7 @@ handling:
 | `generate_totoro_adult_sheet.py` | `assets/totoro_adult_worksheet.png` → `src/sprite_totoro_adult.h` | The converter to rerun after every hand edit. Reads the worksheet's fixed grid, upscales by `--scale`, and encodes. The reference shows a **single eye** on the side-facing poses, so the sheet carries both the pair and a single-eye cut of each expression and `EyeBase[]` says which to hang. Bodies are centred on their own cell rather than on the eye, which keeps the sheet ~30% narrower but means mirroring moves the socket — hence a per-pose `EyeOffsetX[]`, which the scene mirrors as `cellW - eyeW - offsetX`. |
 | `generate_soot_sheet.py` | `assets/soot_source.png` → `src/sprite_soot.h` | Finds sprite blobs and packs them into uniform 16px cells. |
 | `generate_soot_mole_sheet.py` | `assets/soot_mole_source.png` → `src/sprite_soot_mole.h` | Like `generate_soot_sheet.py` but the source has no real alpha and its blobs touch/overlap, so it labels connected regions, filters for plausible single-creature bbox size/aspect, and isolates each blob's own pixels (keeping enclosed eye-whites) before packing into 44px cells. Used for the Whack-a-Mole "mole". |
+| `generate_pet_forest_bg.py` | `assets/pet_meadow.png` → `src/image_pet_forest.h` | Shared 240×320 home forest for the pet hub, Tic-Tac-Toe, and Connect Four. Encodes as `SPRITE_RLE_8` (`--row-rle`); rows decode at draw time and `BackgroundCache` may cache 16-line spans in RAM. Rerun `check_row_rle.py` is invoked automatically. |
 | `generate_grass_tile.py` | `assets/tictactoe_bg_elements_source.png` → `src/image_grass_tile.h` | Crops a clean 50x50 grass patch and makes it seamless (offset+feather) for use as a *repeating* background tile - far smaller than a full-screen image. See "tiled backgrounds" below. |
 | `generate_descent.cjs` | `assets/descent_branches.png`, `assets/descent_grove.png` | Run with pngjs from GameBase. Encode both via `sprite_converter.py --bpp 4` with the `sprite_` prefix. Branch sheet rows match `ForestRun::Kind`. Regenerate PlayArt after art changes. |
 | `generate_ttt_grid.py` | `generate_ttt.cjs` → `src/sprite_ttt_grid.h` | Transparent 210×210 wooden grid over the home forest. Both Tic-Tac-Toe tools require Node with pngjs and the sprite converter. |
