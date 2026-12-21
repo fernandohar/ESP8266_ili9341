@@ -11,6 +11,7 @@
 #define PET_STAT_PIPS 4
 #define PET_STAT_PER_PIP (PET_STAT_MAX / PET_STAT_PIPS)
 
+#define PET_STAGE_YOUTH_XP 75
 #define PET_STAGE_ADULT_XP 150
 
 enum PetLifeState {
@@ -21,7 +22,8 @@ enum PetLifeState {
 
 enum PetStage {
   PET_STAGE_BABY = 0,
-  PET_STAGE_ADULT = 1
+  PET_STAGE_YOUTH = 1,
+  PET_STAGE_ADULT = 2
 };
 
 struct PetTotoroStats {

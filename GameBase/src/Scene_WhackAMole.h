@@ -10,8 +10,9 @@
 #include "SpriteSheet.h"
 #include "SpriteText.h"
 #include "TouchInput.h"
-#include "image_grass_tile.h"
+#include "image_susuwatari.h"
 #include "sprite_soot_mole.h"
+#include "sprite_digits.h"
 
 // Coin reward tuning: one coin per this many mole hits (a round with no hits is
 // counted as a loss for the consolation reward).
@@ -19,10 +20,7 @@
 // Win when more than this many hits are scored before the timer ends.
 #define WAM_WIN_HITS 40
 
-// Grass tiled across the whole screen (setBackgroundTile) instead of a
-// ~150 KB full-screen image; soot-sprite "moles" pop up at random spots on the
-// grass. The TIME/SCORE/HITS wooden sign at the bottom is drawn with primitives
-// (drawHudSign) since it is no longer baked into the background.
+// The indexed bath includes the sign and labels. Only the counters change.
 // Moles are real Avatars composited by renderScene() (see AGENTS.md), so
 // hiding one is just moving it off-screen - the dirty-rect renderer restores
 // the background underneath automatically.
@@ -33,7 +31,7 @@
 #define WAM_ROUND_MS 30000
 
 // Keep moles fully on screen and clear of the wooden HUD sign (which starts
-// around y=277 in the 240x320 background).
+// at y=274 in the 240x320 background).
 #define WAM_PLAY_TOP_Y 4
 #define WAM_PLAY_BOTTOM_Y 266
 
@@ -54,21 +52,14 @@ static const int WAM_SPAWN_MAX_MS[WAM_MAX_LEVEL]   = { 850, 740, 640, 550, 470 }
 #define WAM_SPEED_FACTOR_MAX_PCT 150
 #define WAM_MIN_VISIBLE_MS 220
 
-// Wooden HUD sign drawn with primitives at the bottom (replaces the baked-in
-// sign that used to live in the full-screen background).
-#define WAM_HUD_SIGN_X 4
-#define WAM_HUD_SIGN_Y 274
-#define WAM_HUD_SIGN_W (SCREENWIDTH - 8)
-#define WAM_HUD_SIGN_H 42
-#define WAM_HUD_LABEL_CY 283
 // Digit-field centers/widths, laid out under the sign labels.
-#define WAM_HUD_DIGIT_CY 299
+#define WAM_HUD_DIGIT_CY 300
 #define WAM_HUD_FIELD_H 20
-#define WAM_HUD_TIME_CX 49
+#define WAM_HUD_TIME_CX 41
 #define WAM_HUD_TIME_W 28
-#define WAM_HUD_SCORE_CX 116
+#define WAM_HUD_SCORE_CX 119
 #define WAM_HUD_SCORE_W 40
-#define WAM_HUD_HITS_CX 179
+#define WAM_HUD_HITS_CX 198
 #define WAM_HUD_HITS_W 28
 
 #define WAM_BANNER_POOL 12
@@ -76,6 +67,7 @@ static const int WAM_SPAWN_MAX_MS[WAM_MAX_LEVEL]   = { 850, 740, 640, 550, 470 }
 enum WhackAMoleState {
   WAM_STATE_READY,
   WAM_STATE_PLAYING,
+  WAM_STATE_LEVEL_UP,
   WAM_STATE_ENDED
 };
 
@@ -119,8 +111,14 @@ class Scene_WhackAMole : public GameScene {
         return;
       }
 
+      if (state == WAM_STATE_LEVEL_UP) {
+        updateLevelUp(now);
+        // A touch held through the countdown must be released before scoring.
+        wasTouching = isTouching;
+        return;
+      }
+
       updateMoles(now);
-      updateLevelUpBanner(now);
       trySpawnMole(now);
 
       if (now >= roundEndMs) {
@@ -151,7 +149,7 @@ class Scene_WhackAMole : public GameScene {
     }
 
     void initScene() {
-      setBackgroundTile(grass_tile, GRASS_TILE_WIDTH, GRASS_TILE_HEIGHT);
+      setBackgroundAsset(&susuwatari);
 
       SpriteSheet moleSheet = sootSheet();
       for (int i = 0; i < WAM_MAX_ACTIVE_MOLES; i++) {
@@ -193,8 +191,8 @@ class Scene_WhackAMole : public GameScene {
     int score = 0;
     int hits = 0;
     int level = 1;
-    bool levelUpVisible = false;
-    unsigned long levelUpClearAtMs = 0;
+    unsigned long levelUpStartMs = 0;
+    int countdownDigit = 0;
 
     int lastHudTimeLeft = -1;
     boolean wasTouching = false;
@@ -270,8 +268,6 @@ class Scene_WhackAMole : public GameScene {
       score = 0;
       hits = 0;
       level = 1;
-      levelUpVisible = false;
-      levelUpClearAtMs = 0;
       state = WAM_STATE_READY;
       stateStartMs = millis();
       roundEndMs = 0;
@@ -281,7 +277,6 @@ class Scene_WhackAMole : public GameScene {
       hideAllMoles();
       hideBanner();
       renderFullScreen();
-      drawHudSign();
 
       drawHudField(WAM_HUD_TIME_CX, WAM_HUD_TIME_W, WAM_ROUND_MS / 1000, 2);
       drawHudField(WAM_HUD_SCORE_CX, WAM_HUD_SCORE_W, 0, 3);
@@ -351,11 +346,34 @@ class Scene_WhackAMole : public GameScene {
       }
     }
 
-    void updateLevelUpBanner(unsigned long now) {
-      if (levelUpVisible && now >= levelUpClearAtMs) {
-        levelUpVisible = false;
+    void updateLevelUp(unsigned long now) {
+      const unsigned long elapsed = now - levelUpStartMs;
+      if (elapsed < WAM_LEVEL_UP_MS) return;
+
+      const unsigned long countdownMs = elapsed - WAM_LEVEL_UP_MS;
+      if (countdownMs >= 3000) {
+        // Exclude the entire intermission from both the timer and play statistics.
+        roundEndMs += elapsed;
+        stateStartMs += elapsed;
+        state = WAM_STATE_PLAYING;
         hideBanner();
+        nextSpawnMs = now;
+        trySpawnMole(now);
+        return;
       }
+
+      const int digit = 3 - countdownMs / 1000;
+      if (digit == countdownDigit) return;
+      countdownDigit = digit;
+      hideBanner();
+      // Large digits occupy regions 10–19 in the shared sheet.
+      SpriteSheet digits(sprite_digits, sprite_digitsMask, SPRITE_DIGITS_WIDTH, SPRITE_DIGITS_HEIGHT);
+      SpriteSheetRegion region = SpriteSheet::readRegion(sprite_digitsRegions, 10 + digit);
+      digits.applyRegion(bannerGlyphs[0], region);
+      bannerGlyphs[0]->setPos((SCREENWIDTH - region.width) / 2,
+                              (WAM_PLAY_TOP_Y + WAM_PLAY_BOTTOM_Y - region.height) / 2);
+      bannerGlyphs[0]->requestRedraw();
+      bannerActiveCount = 1;
     }
 
     bool overlapsActiveMole(int16_t x, int16_t y, int exceptIndex) {
@@ -372,7 +390,7 @@ class Scene_WhackAMole : public GameScene {
     }
 
     void trySpawnMole(unsigned long now) {
-      if (now < nextSpawnMs || levelUpVisible) {
+      if (now < nextSpawnMs) {
         return;
       }
 
@@ -440,9 +458,11 @@ class Scene_WhackAMole : public GameScene {
         int newLevel = levelForHits(hits);
         if (newLevel > level) {
           level = newLevel;
+          state = WAM_STATE_LEVEL_UP;
+          levelUpStartMs = now;
+          countdownDigit = 0;
+          hideAllMoles();
           showBanner("LEVEL UP", 130);
-          levelUpVisible = true;
-          levelUpClearAtMs = now + WAM_LEVEL_UP_MS;
           addSound(NOTE_C5, noteDurationMs(16, 900));
           addSound(NOTE_C6, noteDurationMs(8, 900));
         }
@@ -455,19 +475,6 @@ class Scene_WhackAMole : public GameScene {
     // Wooden sign + TIME/SCORE/HITS labels, drawn once after a full repaint.
     // Moles are constrained above it (WAM_PLAY_BOTTOM_Y), so the dirty-rect
     // renderer never repaints over it during play.
-    void drawHudSign() {
-      uint16_t wood = colorWoodBg();
-      uint16_t border = rgb565(90, 60, 20);
-      _tft->fillRoundRect(WAM_HUD_SIGN_X, WAM_HUD_SIGN_Y, WAM_HUD_SIGN_W, WAM_HUD_SIGN_H, 6, wood);
-      _tft->drawRoundRect(WAM_HUD_SIGN_X, WAM_HUD_SIGN_Y, WAM_HUD_SIGN_W, WAM_HUD_SIGN_H, 6, border);
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorGold(), wood);
-      _tft->drawString("TIME", WAM_HUD_TIME_CX, WAM_HUD_LABEL_CY, 1);
-      _tft->drawString("SCORE", WAM_HUD_SCORE_CX, WAM_HUD_LABEL_CY, 1);
-      _tft->drawString("HITS", WAM_HUD_HITS_CX, WAM_HUD_LABEL_CY, 1);
-      _tft->setTextDatum(TL_DATUM);
-    }
-
     void drawHudField(int centerX, int width, int value, int digits) {
       char buf[8];
       if (digits == 3) {
@@ -476,9 +483,10 @@ class Scene_WhackAMole : public GameScene {
         snprintf(buf, sizeof(buf), "%02d", value);
       }
 
-      _tft->fillRect(centerX - width / 2, WAM_HUD_DIGIT_CY - WAM_HUD_FIELD_H / 2, width, WAM_HUD_FIELD_H, colorWoodBg());
+      const uint16_t sign = rgb565(241, 184, 101);
+      _tft->fillRect(centerX - width / 2, WAM_HUD_DIGIT_CY - WAM_HUD_FIELD_H / 2, width, WAM_HUD_FIELD_H, sign);
       _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorGold(), colorWoodBg());
+      _tft->setTextColor(rgb565(68, 52, 65), sign);
       _tft->drawString(buf, centerX, WAM_HUD_DIGIT_CY, 2);
       _tft->setTextDatum(TL_DATUM);
     }

@@ -15,8 +15,8 @@
 #define SCENE_CAT_BUS_CROSS 7
 #define SCENE_COIN_REWARD 8
 #define SCENE_SLIDE_PUZZLE 9
-#define SCENE_KLOTSKI 10
-#define SCENE_CONNECT_FOUR 11
+#define SCENE_CONNECT_FOUR 10
+#define SCENE_FOREST_DESCENT 11
 // Dev-only labelled gesture capture, registered only in the TINYML_GESTURE_LOG
 // build and reachable from Settings. Always appended last, so it keeps the
 // highest index.

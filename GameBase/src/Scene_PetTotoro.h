@@ -20,12 +20,16 @@
 #include "SpriteSheet.h"
 #include "Attachment.h"
 #include "TouchInput.h"
-#include "image_acorn_catch_bg.h"
-// Baby and adult are the only stages; a third would cost another full sheet to
-// draw. The retired sprite_totoro_baby.h and sprite_totoro_junior.h are still in
-// src/ - re-adding an include is all it takes to bring either back.
-#include "sprite_totoro_pet.h"
-#include "sprite_totoro_adult.h"
+#include "image_pet_forest.h"
+#include "meadow_motion.h"
+#include "white_home.h"
+#include "white_food.h"
+#include "home_menu.h"
+#include "PlayCarousel.h"
+#include "home_sequences.h"
+extern bool previewWhitePet;
+#include "sprite_growth_blue.h"
+#include "sprite_growth_grey.h"
 #include "sprite_soot.h"
 #include "sprite_grocery_food.h"
 
@@ -45,21 +49,24 @@
 // Care XP awarded per soot cleaned (feeding/petting/game wins add more later).
 #define PET_CARE_XP_CLEAN 10
 
-// Totoro sprite-sheet region order (shared by the baby and adult sheets).
+// Totoro sprite-sheet region order (shared by all growth sheets).
 #define TOTORO_RGN_WALK_A 0
 #define TOTORO_RGN_WALK_B 1
 #define TOTORO_RGN_SIT 2
 #define TOTORO_RGN_STAND 3
 #define TOTORO_RGN_SLEEP 4
-// Legacy eyes-closed frame. The baby/adult sheets alias it to the standing
+// Legacy eyes-closed frame. The growth sheets alias it to the standing
 // body because their eyes are a separate strip, so nothing draws it any more.
 #define TOTORO_RGN_BLINK 5
-// Only the baby and adult sheets provide these (see hasEyes).
+// Only all growth sheets provide these (see hasEyes).
 #define TOTORO_RGN_HUNGRY 6
 #define TOTORO_RGN_DANCE 7
 #define TOTORO_RGN_SIT_SIDE 8
-// Posture cycling: pick a new random pose every few seconds; while walking,
-// alternate the two walk frames at this cadence.
+// Awake time between naps, measured from the last interaction or wake-up.
+#define PET_AWAKE_MIN_MS 90000L
+#define PET_AWAKE_MAX_MS 180000L
+#define PET_NAP_MIN_MS 30000L
+#define PET_NAP_MAX_MS 75000L
 #define PET_POSE_MIN_MS 2500
 #define PET_POSE_MAX_MS 5000
 #define PET_WALK_FRAME_MS 220
@@ -78,20 +85,14 @@
 #define PET_EAT_FINAL_MS 550    // time on the "eaten" frame
 #define PET_EAT_CARE_XP 4
 
-// --- Radial action menu (opens when you tap Totoro) ---
-#define PET_MENU_ITEMS 6
-#define PET_MENU_CENTER_X 120
-#define PET_MENU_CENTER_Y 184
-#define PET_MENU_RING_RADIUS 74
-#define PET_MENU_ICON_RADIUS 24
-#define PET_MENU_PANEL_RADIUS 106
-#define PET_MENU_CLOSE_RADIUS 22
+// --- Carousel action menu (opens when you tap Totoro) ---
+
 // Generous padding around the sprite so small stages are still easy to tap.
 #define PET_TAP_PADDING 12
 
 // --- Picking Totoro up and dragging it around ---
 // A press on the pet is only a drag once the finger has travelled this far; anything
-// shorter is still a tap and opens the radial menu on release. Gesture builds ignore
+// shorter is still a tap and opens the carousel menu on release. Gesture builds ignore
 // this and use the hold below instead, since a tap there is a poke and a stroke across
 // the pet has to stay available to the classifier.
 #define PET_DRAG_THRESHOLD 6
@@ -162,7 +163,8 @@ enum PetMenuItem {
   PET_MENU_PET,
   PET_MENU_BATHE,
   PET_MENU_STATUS,
-  PET_MENU_SETTINGS
+  PET_MENU_SETTINGS,
+  PET_MENU_ITEMS
 };
 
 enum TotoroPose {
@@ -172,6 +174,7 @@ enum TotoroPose {
   TOTORO_POSE_SLEEP,
   TOTORO_POSE_DANCE,
   TOTORO_POSE_HUNGRY,
+  TOTORO_POSE_JUMP,
   TOTORO_POSE_COUNT
 };
 
@@ -200,7 +203,26 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
 
+      if (bathFrame>=0) {
+#if defined(TINYML_GESTURE_INFERENCE)
+        TouchSampler::abortEpisode();
+#endif
+        updateBath(now);
+        wasTouching=isTouching;
+        return;
+      }
+      // Wake before hit testing so the same press still performs its action.
+      if (isTouching || input.homePressed || input.leftPressed || input.rightPressed ||
+          menuOpen || playOpen || eating || dragging || dropping) {
+        if (pets[0].pose == TOTORO_POSE_SLEEP) {
+          wakePet(pets[0], now);
+        } else {
+          deferNap(now);
+        }
+      }
+
       // Eating is a brief, non-interruptible animation: just advance it.
+      animateMeadow(now);
       if (eating) {
 #if defined(TINYML_GESTURE_INFERENCE)
         // Gestures made during the meal are drawn but never acted on.
@@ -215,57 +237,40 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
 
-      // Radial menu is modal: it overlays the frozen room and swallows input
-      // until an item is picked or it is dismissed.
       if (menuOpen) {
-        if (input.homePressed) {
-          closeOverlays();
-          wasTouching = isTouching;
-          return;
-        }
-        if (isTouching && !wasTouching) {
-#if defined(TINYML_GESTURE_INFERENCE)
-          // The overlay owns this touch. Left to build into an episode, dismissing
-          // the menu would also poke the pet a moment later.
-          TouchSampler::abortEpisode();
-#endif
-          uint16_t touchX = 0;
-          uint16_t touchY = 0;
-          if (getTouchPoint(_tft, &touchX, &touchY)) {
-            handleMenuTouch(touchX, touchY, needChangeScene, nextSceneIndex);
-          }
-        }
-        wasTouching = isTouching;
+        updateCarousel(isTouching,input,needChangeScene,nextSceneIndex);
+        wasTouching=isTouching;
         return;
       }
 
       // Play sub-menu (game picker) is likewise modal; Home backs out to the
-      // radial menu.
+      // carousel menu.
       if (playOpen) {
-        if (input.homePressed) {
-          openMenu();
-          wasTouching = isTouching;
-          return;
-        }
-        if (isTouching && !wasTouching) {
-#if defined(TINYML_GESTURE_INFERENCE)
-          TouchSampler::abortEpisode();
-#endif
-          uint16_t touchX = 0;
-          uint16_t touchY = 0;
-          if (getTouchPoint(_tft, &touchX, &touchY)) {
-            handlePlayTouch(touchX, touchY, needChangeScene, nextSceneIndex);
-          }
-        }
+        updatePlayMenu(isTouching, input, now, needChangeScene, nextSceneIndex);
         wasTouching = isTouching;
         return;
       }
 
-      // In the pet's home, Home opens the radial action menu (there is no hub).
+      // In the pet's home, Home opens the carousel action menu (there is no hub).
       if (input.homePressed) {
         openMenu();
         wasTouching = isTouching;
         return;
+      }
+
+      if (isTouching || input.leftPressed || input.rightPressed) finishChase(now);
+      if (white() && !isTouching && !dropping && !dragging && !PetTotoroState::isSick() &&
+          pets[0].avatar && PetTotoroState::stats().hunger>=PET_HUNGRY_POSE_THRESHOLD) {
+        if (input.leftPressed || input.rightPressed) endGather(now);
+        if (input.rightPressed) startHop(pets[0],now);
+        if (input.leftPressed) {
+          cancelDrag();
+          Pet &p=pets[0];
+          p.pose=TOTORO_POSE_SIT;
+          p.nextPoseMs=now+12000;
+          setMirrored(p,false);
+          applyPoseFrame(p,TOTORO_RGN_SIT);
+        }
       }
 
       // Clear the mini-game reward toast once it has been shown for a moment.
@@ -281,7 +286,8 @@ class Scene_PetTotoro : public GameScene {
         repaintRoom();
       }
 
-      if (!dragging && !dropping) {
+      bool busy = isTouching || input.leftPressed || input.rightPressed;
+      if (!dragging && !dropping && !updateChase(now, busy) && !updateGather(now, busy)) {
         updatePose(now);  // a held or falling Totoro keeps the pose it has
       }
       updateSoot(now);
@@ -336,7 +342,13 @@ class Scene_PetTotoro : public GameScene {
             return;
           }
           if (tapOnPet(touchX, touchY)) {
+            endGather(now);
             beginPress(touchX, touchY);
+          } else if (white() && touchX >= 3 && touchX < 115 && touchY >= 41 && touchY < 177) {
+#if defined(TINYML_GESTURE_INFERENCE)
+            TouchSampler::abortEpisode();
+#endif
+            dropAcorn(now);
           }
         }
       } else if (petPressed && havePoint) {
@@ -397,9 +409,7 @@ class Scene_PetTotoro : public GameScene {
       if (pet.avatar != NULL) {
         pet.avatar->updatePos(now);
         clampPet(pet);
-#if defined(TINYML_GESTURE_INFERENCE)
-        updateWalkTarget(pet, now);  // stop on the commanded spot, if any
-#endif
+        updateWalkTarget(pet, now);
         if (dropping) {
           settleDrop(pet, now);
         }
@@ -416,7 +426,7 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void render() {
-      if (roomState == PET_ROOM_ESCAPED || menuOpen || playOpen) {
+      if (roomState == PET_ROOM_ESCAPED || menuOpen || playOpen || bathFrame>=0) {
         return;  // static screens (note / menu / play picker) drawn once on entry
       }
       renderScene();
@@ -429,8 +439,12 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void initScene() {
-      setBackgroundAsset(&acorn_catch_bg);
-      drawBackgroundAsset(&acorn_catch_bg);
+      bathFrame=-1;
+      paws=NULL;
+      whiteEyes=0;
+      idleSince=millis();
+      setBackgroundAsset(&pet_forest);
+      drawBackgroundAsset(&pet_forest);
 
       pets[0].avatar = NULL;
       eyeAttach = NULL;
@@ -440,8 +454,9 @@ class Scene_PetTotoro : public GameScene {
       dragging = false;
       dropping = false;
       dragReleaseTicks = 0;
-#if defined(TINYML_GESTURE_INFERENCE)
+      deferNap(millis());
       hasWalkTarget = false;
+#if defined(TINYML_GESTURE_INFERENCE)
       havePreviewActed = false;
 #endif
       petSession = PET_PET_MAX_SESSION;
@@ -466,6 +481,7 @@ class Scene_PetTotoro : public GameScene {
       // stage-up from the earned care-XP is reflected immediately.
       applyGameReward();
       setupStagePet();
+      initMeadow(millis());
       initSootPool();
 
       wasTouching = false;
@@ -482,7 +498,9 @@ class Scene_PetTotoro : public GameScene {
         setMirrored(pets[0], false);
         applyPoseFrame(pets[0], TOTORO_RGN_SIT);
       } else {
-        chooseNewPose(pets[0], millis());
+        if (white() && PetTotoroState::stats().hunger>=PET_HUNGRY_POSE_THRESHOLD)
+          pets[0].nextPoseMs=millis()+8220;
+        else chooseNewPose(pets[0], millis());
       }
 
       // A food bought in the grocery is eaten here, with an animation, before
@@ -555,6 +573,20 @@ class Scene_PetTotoro : public GameScene {
 
     Pet pets[1];
     SootSlot sootSlots[MAX_SOOT];
+    unsigned long napDueMs = 0;
+
+    void deferNap(unsigned long now) {
+      napDueMs = now + random(PET_AWAKE_MIN_MS, PET_AWAKE_MAX_MS);
+    }
+
+    void wakePet(Pet &p, unsigned long now) {
+      deferNap(now);
+      p.pose = TOTORO_POSE_STAND;
+      p.nextPoseMs = now + PET_ATTENTION_HOLD_MS;
+      setMirrored(p, false);
+      applyPoseFrame(p, TOTORO_RGN_STAND);
+    }
+
     boolean wasTouching = false;
     PetRoomState roomState = PET_ROOM_ACTIVE;
     unsigned long unhappySinceMs = 0;
@@ -580,14 +612,14 @@ class Scene_PetTotoro : public GameScene {
     int16_t grabOffsetX = 0;  // pet position minus touch position at grab time
     int16_t grabOffsetY = 0;
 
-#if defined(TINYML_GESTURE_INFERENCE)
-    // Walking to a commanded spot rather than wandering. Fleeing uses the same
-    // machinery but sits down facing the wall on arrival instead of standing.
+    // Shared by autonomous walks and gesture commands.
+    bool wandering = false;
     bool hasWalkTarget = false;
     bool walkTargetFlee = false;
     bool walkTargetRight = false;
     int16_t walkTargetX = 0;
 
+#if defined(TINYML_GESTURE_INFERENCE)
     // Which tap was already reacted to on lift, so the same tap arriving again as a
     // closed episode is recognised and ignored.
     bool havePreviewActed = false;
@@ -634,21 +666,28 @@ class Scene_PetTotoro : public GameScene {
       }
     }
 
-    // Build the single Totoro from the sprite sheet that matches its stage.
-    // Both sheets carry their eyes as separate cells and expose the same three
-    // offset tables, so setupFace() drives either one unchanged.
+    // All three sheets share the same pose and expression order.
     void setupStagePet() {
-      if (PetTotoroState::stage() == PET_STAGE_ADULT) {
-        setupPet(pets[0], &sprite_totoro_adult, SPRITE_TOTORO_ADULT_SHEET_WIDTH,
-                 SPRITE_TOTORO_ADULT_SHEET_HEIGHT, sprite_totoro_adultRegions);
-        setupFace(pets[0], sprite_totoro_adultEyeBase, sprite_totoro_adultEyeOffsetX,
-                  sprite_totoro_adultEyeOffsetY, SPRITE_TOTORO_ADULT_BODY_REGION_COUNT);
-        return;
+      switch (previewWhitePet ? int(PET_STAGE_BABY) : PetTotoroState::stage()) {
+        case PET_STAGE_ADULT:
+          setupPet(pets[0], &sprite_growth_grey, SPRITE_GROWTH_GREY_SHEET_WIDTH,
+                   SPRITE_GROWTH_GREY_SHEET_HEIGHT, sprite_growth_greyRegions);
+          setupFace(pets[0], sprite_growth_greyEyeBase, sprite_growth_greyEyeOffsetX,
+                    sprite_growth_greyEyeOffsetY, SPRITE_GROWTH_GREY_BODY_REGION_COUNT);
+          break;
+        case PET_STAGE_YOUTH:
+          setupPet(pets[0], &sprite_growth_blue, SPRITE_GROWTH_BLUE_SHEET_WIDTH,
+                   SPRITE_GROWTH_BLUE_SHEET_HEIGHT, sprite_growth_blueRegions);
+          setupFace(pets[0], sprite_growth_blueEyeBase, sprite_growth_blueEyeOffsetX,
+                    sprite_growth_blueEyeOffsetY, SPRITE_GROWTH_BLUE_BODY_REGION_COUNT);
+          break;
+        case PET_STAGE_BABY:
+          setupPet(pets[0], &white_home, WHITE_HOME_SHEET_WIDTH,
+                   WHITE_HOME_SHEET_HEIGHT, white_homeRegions);
+          setupFace(pets[0], white_homeEyeBase, white_homeEyeOffsetX,
+                    white_homeEyeOffsetY, WHITE_HOME_BODY_REGION_COUNT);
+          break;
       }
-      setupPet(pets[0], &sprite_totoro_pet, SPRITE_TOTORO_PET_SHEET_WIDTH,
-               SPRITE_TOTORO_PET_SHEET_HEIGHT, sprite_totoro_petRegions);
-      setupFace(pets[0], sprite_totoro_petEyeBase, sprite_totoro_petEyeOffsetX,
-                sprite_totoro_petEyeOffsetY, SPRITE_TOTORO_PET_BODY_REGION_COUNT);
     }
 
     // Fields every stage shares; the caller still has to attach the avatar.
@@ -703,7 +742,7 @@ class Scene_PetTotoro : public GameScene {
       appendAvatar(p.avatar);
     }
 
-    // Hang the eye strip on the body. Both stage sheets ship their eyes as
+    // Hang the eye strip on the body. All stage sheets ship their eyes as
     // separate cells, indexed through the caller's per-pose tables.
     void setupFace(Pet &p, const uint8_t *base, const uint8_t *offsetX,
                    const uint8_t *offsetY, uint8_t bodyRegions) {
@@ -742,9 +781,17 @@ class Scene_PetTotoro : public GameScene {
       }
       uint8_t variant = eyeVariantForHappiness(PetTotoroState::stats().happiness);
       // Side-on poses show a single eye, so the strip to use is per pose too.
+      // Use the closed-eye face during naps regardless of happiness.
+      if (p.pose == TOTORO_POSE_SLEEP) {
+        variant = 2;
+      }
+      if (white()) variant=whiteEyes;
       uint8_t region = pgm_read_byte(&p.eyeBaseTable[p.faceRegion]) + variant;
       uint8_t offsetX = pgm_read_byte(&p.eyeOffsetXTable[p.faceRegion]);
       uint8_t offsetY = pgm_read_byte(&p.eyeOffsetYTable[p.faceRegion]);
+      if (!white() && p.pose == TOTORO_POSE_SLEEP && p.poseFrameB) {
+        ++offsetY;  // subtle breathing motion on the face attachment
+      }
       bool flip = p.avatar->flipX;
       if (region == p.eyeRegion && offsetX == p.eyeAppliedX && offsetY == p.eyeAppliedY &&
           flip == eyeAttach->flipX) {
@@ -784,7 +831,7 @@ class Scene_PetTotoro : public GameScene {
         p.avatar->x = PET_WALK_MIN_X;
         p.avatar->velocity.x = fabs(p.avatar->velocity.x);
         if (p.pose == TOTORO_POSE_WALK) {
-          setMirrored(p, true);  // bounced off the left wall, now heading right
+          setMirrored(p, !white());  // bounced off the left wall, now heading right
         }
         p.avatar->requestRedraw();
       }
@@ -794,13 +841,383 @@ class Scene_PetTotoro : public GameScene {
         p.avatar->x = maxX;
         p.avatar->velocity.x = -fabs(p.avatar->velocity.x);
         if (p.pose == TOTORO_POSE_WALK) {
-          setMirrored(p, false);
+          setMirrored(p, white());
         }
         p.avatar->requestRedraw();
       }
     }
 
+    // First nine regions are compatibility aliases for shared scene poses.
+    enum { WHITE_STAND=9, WHITE_SIT=13, WHITE_WALK=16, WHITE_HOP=24,
+           WHITE_HANDS=WHITE_HOME_BODY_REGION_COUNT+5 };
+    bool white() const { return pets[0].asset==&white_home; }
+    unsigned long idleSince=0, hopSince=0, bathSince=0;
+    int whiteEyes=0, bathFrame=-1;
+    Attachment *paws=NULL;
+
+    void whiteFrame(Pet &p,int body,int eyes) {
+      whiteEyes=eyes;
+      if (p.faceRegion!=body) applyPoseFrame(p,body);
+      else updateFace(p);
+    }
+
+    void startHop(Pet &p,unsigned long now) {
+      hasWalkTarget=false;
+      hopSince=now;
+      p.pose=TOTORO_POSE_JUMP;
+      p.avatar->setVelocity(0,0);
+      setMirrored(p,p.avatar->x>100);
+      whiteFrame(p,WHITE_HOP,0);
+    }
+
+    void advanceWhite(Pet &p,unsigned long now) {
+      unsigned long age=now-idleSince;
+      if (p.pose==TOTORO_POSE_JUMP) {
+        unsigned long elapsed=now-hopSince;
+        for (int i=0;i<13;i++) {
+          if (elapsed<hop_duration_ms[i]) {
+            p.avatar->setPos(p.avatar->x,petGroundY(p)-hop_lift_px[i]);
+            whiteFrame(p,WHITE_HOP+i,hop_blink[i]);
+            return;
+          }
+          elapsed-=hop_duration_ms[i];
+        }
+        p.avatar->setPos(p.avatar->x,petGroundY(p));
+        if (chase == Pouncing) finishChase(now);
+        else wakePet(p,now);
+      } else if (p.pose==TOTORO_POSE_WALK) {
+        whiteFrame(p,WHITE_WALK+((now-p.poseFrameMs)/100)%8,0);
+      } else if (p.pose==TOTORO_POSE_SIT || p.pose==TOTORO_POSE_SLEEP) {
+        unsigned phase=age%2800;
+        int lift=phase<950?0:phase<1370?1:phase<2160?2:1;
+        whiteFrame(p,WHITE_SIT+lift,p.pose==TOTORO_POSE_SLEEP?1:(age%3900>3750?2:0));
+      } else if (p.pose==TOTORO_POSE_STAND || p.pose==TOTORO_POSE_DANCE) {
+        unsigned t=age%8220;
+        int lift=t<4020?0:t<4150?1:t<4300?2:t<5350?3:t<5510?2:t<5650?1:0;
+        if (p.pose==TOTORO_POSE_DANCE) lift=3;
+        bool blink=(t>=1750 && t<1890)||(t>=4920 && t<5080)||(t>=7290 && t<7420);
+        whiteFrame(p,WHITE_STAND+lift,blink?2:0);
+      }
+    }
+
+    // Ambient sprites use the same dirty rectangles as the pet. The final
+    // transparent cell hides a sprite without sweeping it across the display.
+    enum MeadowCell { WingsOpen, WingsClosed, Leaf, Nut, Heart, Hidden };
+    struct MeadowSprite {
+      Avatar *actor = nullptr;
+      int frame = Hidden;
+      void show(int cell, int x, int y) {
+        if (cell != frame) {
+          SpriteSheet(&meadow_motion).applyRegion(actor, 16*cell, 0, 16, 16);
+          actor->requestRedraw();
+          frame = cell;
+        }
+        actor->setPos(x, y);
+      }
+      void hide() { show(Hidden, actor->x, actor->y); }
+    };
+    MeadowSprite butterfly, leaves[2], acorn;
+    Avatar *gatherHands = nullptr;
+    enum GatherPhase { Waiting, Falling, Approaching, Holding };
+    GatherPhase gather = Waiting;
+    uint32_t meadowStart, gatherStart, nextDrop;
+    int nutX;
+
+    void addMeadowSprite(MeadowSprite &s) {
+      s.frame = Hidden;
+      s.actor = SpriteSheet(&meadow_motion).createAvatar(0, 0, 16*Hidden, 0, 16, 16);
+      appendAvatar(s.actor);
+    }
+
+    void initMeadow(uint32_t now) {
+      meadowStart = now;
+      chase = FreeFlight;
+      nextChase = now + random(16000, 23001);
+      nextDrop = now + 5200;
+      gather = Waiting;
+      addMeadowSprite(butterfly);
+      for (auto &leaf : leaves) addMeadowSprite(leaf);
+      if (white()) {
+        // Keep the nut above the short hands, just like the food layer.
+        gatherHands = SpriteSheet(&meadow_motion).createAvatar(0, 0, 16*Hidden, 0, 16, 11);
+        appendAvatar(gatherHands);
+        addMeadowSprite(acorn);
+      }
+      animateMeadow(now);
+    }
+
+    enum ChasePhase { FreeFlight, Teasing, Pursuit, Pouncing, FlyingAway };
+    ChasePhase chase = FreeFlight;
+    uint32_t chaseSince, nextChase;
+    int chaseDir, chaseDistance, escapeX, escapeY;
+
+    // Blend with the normal flight path so neither a landing nor an
+    // interruption teleports the butterfly across the screen.
+    void chaseFlight(uint32_t now, int &x, int &y) {
+      if (chase == FreeFlight) return;
+      uint32_t age = now - chaseSince;
+      if (chase == FlyingAway) {
+        if (age >= 1500) {
+          chase = FreeFlight;
+          return;
+        }
+        float t = age / 1500.0f;
+        x = escapeX + lroundf((x-escapeX)*t);
+        y = escapeY + lroundf((y-escapeY)*t - 16*sinf(3.14159f*t));
+        return;
+      }
+      const Pet &p = pets[0];
+      int cx = (int)p.avatar->x + p.frameW/2;
+      int lead = 30;
+      int hover = PET_GROUND_Y - 74 + lroundf(4*sinf(age*0.013f));
+      if (chase == Pursuit) {
+        // Ease closer as Totoro reaches the end of the run.
+        int remaining = abs((int)p.avatar->x - walkTargetX);
+        lead = 12 + min(18, remaining);
+      } else if (chase == Pouncing) {
+        // The approved hop leaves the ground at 920 ms and peaks at 1100 ms.
+        float dodge = age < 980 ? 0.0f : (age > 1480 ? 1.0f : (age-980)/500.0f);
+        lead = 12 + lroundf(20*dodge);
+        hover = PET_GROUND_Y - 74 - lroundf(41*dodge);
+      }
+      float t = chase == Teasing && age < 1300 ? age/1300.0f : 1.0f;
+      t = t*t*(3-2*t);
+      x += lroundf((cx + chaseDir*lead - 8 - x)*t);
+      y += lroundf((hover - y)*t);
+    }
+
+    void finishChase(uint32_t now) {
+      if (chase == FreeFlight || chase == FlyingAway) return;
+      escapeX = butterfly.actor->x;
+      escapeY = butterfly.actor->y;
+      chase = FlyingAway;
+      chaseSince = now;
+      nextChase = now + random(42000, 76001);
+      Pet &p = pets[0];
+      hasWalkTarget = false;
+      p.avatar->setVelocity(0, 0);
+      p.avatar->setPos(p.avatar->x, petGroundY(p));
+      p.pose = PetTotoroState::isSick() ? TOTORO_POSE_SIT : TOTORO_POSE_STAND;
+      setMirrored(p, false);
+      applyPoseFrame(p, p.pose == TOTORO_POSE_SIT ? TOTORO_RGN_SIT : TOTORO_RGN_STAND);
+      p.nextPoseMs = now + PET_ATTENTION_HOLD_MS;
+    }
+
+    bool updateChase(uint32_t now, bool busy) {
+      if (!white() || chase == FlyingAway) return false;
+      Pet &p = pets[0];
+      if (PetTotoroState::isSick() || PetTotoroState::stats().hunger < PET_HUNGRY_POSE_THRESHOLD) {
+        finishChase(now);
+        return false;
+      }
+      if (chase == FreeFlight) {
+        if (busy || petPressed || hasWalkTarget || gather != Waiting ||
+            (int32_t)(now-nextChase) < 0 || (int32_t)(nextDrop-now) < 7000 ||
+            (int32_t)(napDueMs-now) < 7000 ||
+            (p.pose != TOTORO_POSE_STAND && p.pose != TOTORO_POSE_SIT)) return false;
+        chaseDir = p.avatar->x < (PET_WALK_MIN_X+PET_WALK_MAX_X-p.frameW)/2 ? 1 : -1;
+        chaseDistance = random(48, 69);
+        chaseSince = now;
+        chase = Teasing;
+        p.pose = TOTORO_POSE_STAND;
+        setMirrored(p, false);
+      }
+      if (chase == Teasing) {
+        if (now-chaseSince < 1650) {
+          whiteFrame(p, WHITE_STAND + (now-chaseSince >= 980 ? 2 : 0), 0);
+        } else {
+          chase = Pursuit;
+          walkTo((int)p.avatar->x + chaseDir*chaseDistance, now, false);
+          p.avatar->setVelocity(chaseDir*2.5f, 0);
+        }
+      } else if (chase == Pursuit) {
+        if (hasWalkTarget) {
+          advanceWhite(p, now);
+        } else {
+          chase = Pouncing;
+          chaseSince = now;
+          startHop(p, now);
+          setMirrored(p, chaseDir < 0);
+        }
+      } else {
+        advanceWhite(p, now);
+      }
+      return true;
+    }
+
+    void animateMeadow(uint32_t now) {
+      uint32_t elapsed = now - meadowStart;
+      float angle = (elapsed % 15800) * (6.2831853f / 15800);
+      int x = 112 + lroundf(92 * sinf(angle));
+      int y = 178 + lroundf(25 * sinf(2*angle) + 11 * cosf(5*angle) + 3 * sinf(17*angle));
+      chaseFlight(now, x, y);
+      butterfly.show(elapsed % 280 < 160 ? WingsOpen : WingsClosed, x, y);
+      for (int i = 0; i < 2; ++i) {
+        uint32_t age = (elapsed + (i ? 4700 : 0)) % (i ? 11600 : 9100);
+        if (age >= 5200) {
+          leaves[i].hide();
+          continue;
+        }
+        float t = age / 5200.0f;
+        float sway = sinf(15*t);
+        int lx = (i ? 190 : 48) + lroundf((i ? -36 : 34)*t + 14*sway);
+        int ly = (i ? 103 : 75) + lroundf(134*t + 4*sinf(30*t));
+        leaves[i].actor->setFlipX(cosf(15*t) < 0);
+        leaves[i].show(Leaf, lx, ly);
+      }
+    }
+
+    void dropAcorn(uint32_t now) {
+      Pet &p = pets[0];
+      if (!white() || gather != Waiting || dragging || dropping || petPressed ||
+          PetTotoroState::isSick() || p.pose == TOTORO_POSE_JUMP || p.pose == TOTORO_POSE_SLEEP)
+        return;
+      // Pick the farther side of the crown so the walk is always visible.
+      nutX = p.avatar->x + p.frameW/2 < 84 ? 122 : 50;
+      hasWalkTarget = false;
+      p.avatar->setVelocity(0, 0);
+      p.pose = TOTORO_POSE_STAND;
+      setMirrored(p, false);
+      gatherStart = now;
+      gather = Falling;
+      whiteFrame(p, WHITE_STAND, 0);
+    }
+
+    void endGather(uint32_t now) {
+      if (gather == Waiting) return;
+      gather = Waiting;
+      nextDrop = now + random(24000, 41000);
+      acorn.hide();
+      SpriteSheet(&meadow_motion).applyRegion(gatherHands, 16*Hidden, 0, 16, 11);
+      gatherHands->requestRedraw();
+      hasWalkTarget = false;
+      Pet &p = pets[0];
+      p.avatar->setVelocity(0, 0);
+      p.pose = PetTotoroState::isSick() ? TOTORO_POSE_SIT : TOTORO_POSE_STAND;
+      setMirrored(p, false);
+      applyPoseFrame(p, p.pose == TOTORO_POSE_SIT ? TOTORO_RGN_SIT : TOTORO_RGN_STAND);
+      p.nextPoseMs = now + PET_ATTENTION_HOLD_MS;
+    }
+
+    // True while this sequence owns the pet pose. Movement and arrival use
+    // the normal walk target code, so slow frames cannot skip the pickup.
+    bool updateGather(uint32_t now, bool busy) {
+      if (!white()) return false;
+      Pet &p = pets[0];
+      if (PetTotoroState::isSick()) {
+        endGather(now);
+        return false;
+      }
+      if (gather == Waiting && !busy && (int32_t)(now-nextDrop) >= 0 &&
+          PetTotoroState::stats().hunger >= PET_HUNGRY_POSE_THRESHOLD &&
+          (p.pose == TOTORO_POSE_STAND || p.pose == TOTORO_POSE_SIT))
+        dropAcorn(now);
+      if (gather == Waiting) return false;
+
+      uint32_t age = now - gatherStart;
+      if (gather == Falling) {
+        int startX = nutX < 84 ? 38 : 93;
+        float t = age < 1050 ? age / 1050.0f : 1.0f;
+        int y = 94 + lroundf((PET_GROUND_Y-8-94)*t*t);
+        if (age >= 1050 && age < 1450) {
+          float u = (age-1050)/400.0f;
+          y -= lroundf(4*18*u*(1-u));
+        } else if (age >= 1450 && age < 1650) {
+          float u = (age-1450)/200.0f;
+          y -= lroundf(4*5*u*(1-u));
+        }
+        acorn.show(Nut, startX + lroundf((nutX-startX)*t) - 8, y-8);
+        whiteFrame(p, WHITE_STAND + (age < 900 ? 2 : 0), 0);
+        if (age >= 1650) {
+          gather = Approaching;
+          walkTo(nutX - p.frameW/2, now, false);
+        }
+      } else if (gather == Approaching) {
+        if (hasWalkTarget) {
+          advanceWhite(p, now);
+        } else {
+          gather = Holding;
+          gatherStart = now;
+          p.pose = TOTORO_POSE_SIT;
+          setMirrored(p, false);
+          whiteFrame(p, WHITE_SIT, 0);
+        }
+      } else if (age < 1500) {
+        int lift = age < 500 ? age*5/500 : 5;
+        int pose = lift < 2 ? 0 : (lift < 4 ? 1 : 2);
+        whiteFrame(p, WHITE_SIT + pose, age > 900 ? 1 : 0);
+        SpriteSheet(&white_home).applyRegion(gatherHands,
+            SpriteSheet::readRegion(white_homeRegions, WHITE_HANDS + pose));
+        gatherHands->setPos(nutX-8, PET_GROUND_Y-15-lift);
+        gatherHands->requestRedraw();
+        acorn.show(Nut, nutX-8, PET_GROUND_Y-16-lift);
+      } else if (age < 2350) {
+        if (acorn.frame != Heart) {
+          SpriteSheet(&meadow_motion).applyRegion(gatherHands, 16*Hidden, 0, 16, 11);
+          gatherHands->requestRedraw();
+        }
+        acorn.show(Heart, nutX-8, PET_GROUND_Y-55-(age-1500)/60);
+      } else {
+        endGather(now);
+      }
+      return true;
+    }
+
+    void updateWhiteMeal(unsigned long now) {
+      if ((int32_t)(now-eatPhaseUntilMs)<0) return;
+      if (++eatPhase >= int(sizeof(whiteMeal)/sizeof(whiteMeal[0]))) {
+        finishEating(now);
+        return;
+      }
+      const MealKey &key=whiteMeal[eatPhase];
+      eatPhaseUntilMs+=key.ms;
+      whiteFrame(pets[0],WHITE_SIT+key.body,key.eyes);
+      if (key.hands>=0) {
+        SpriteSheet(&white_home).applyRegion(paws,SpriteSheet::readRegion(white_homeRegions,WHITE_HANDS+key.hands));
+        paws->updatePos(now);
+      } else paws->setPos(-100,360);
+      if (key.food>=0) {
+        SpriteSheet(&white_food).applyRegion(foodAttach,SpriteSheet::readRegion(white_foodRegions,mealRegion[key.food]));
+        foodAttach->setAttachOffset(13,key.y);
+        foodAttach->updatePos(now);
+      } else foodAttach->setPos(-100,360);
+      paws->requestRedraw();
+      foodAttach->requestRedraw();
+    }
+
+    // The approved bath is a 60x80 crop at 4x. Delta spans must be
+    // played in order. Each update touches only changed pixels.
+    void updateBath(unsigned long now) {
+      if (bathFrame>=40) {
+        if (now-bathSince>=4000) {
+          bathFrame=-1;
+          deferNap(now);
+          repaintRoom();
+        }
+        return;
+      }
+      if (now-bathSince < (unsigned)bathFrame*100) return;
+      const uint8_t *ptr=bathChanges+bathStart[bathFrame];
+      const uint8_t *end=bathChanges+bathStart[++bathFrame];
+      _tft->startWrite();
+      while (ptr<end) {
+        int pos=ptr[0]+256*ptr[1], len=ptr[2];
+        ptr+=3;
+        for (int i=0;i<len;++i) {
+          uint16_t c=bathColors[*ptr++];
+          for (int j=0;j<4;j++) renderbuf[0][4*i+j]=c;
+        }
+        _tft->setAddrWindow(4*(pos%60),4*(pos/60),4*len,4);
+        for (int j=0;j<4;++j) _tft->pushPixels(renderbuf[0],4*len);
+      }
+      _tft->endWrite();
+    }
+
     void applyPoseFrame(Pet &p, int regionIndex) {
+      if (white() && regionIndex<9) {
+        idleSince=millis();
+        whiteEyes=p.pose==TOTORO_POSE_SLEEP?1:0;
+      }
       if (p.avatar == NULL) {
         return;
       }
@@ -851,6 +1268,18 @@ class Scene_PetTotoro : public GameScene {
       setMirrored(p, false);
       applyPoseFrame(p, TOTORO_RGN_SIT);
 
+      if (white()) {
+        paws=new Attachment(12,36,p.avatar,16,11,NULL,NULL);
+        foodAttach=new Attachment(13,37,p.avatar,14,12,NULL,NULL);
+        appendAvatar(paws);
+        appendAvatar(foodAttach);
+        eating=true;
+        eatPhase=-1;
+        eatPhaseUntilMs=now;
+        updateWhiteMeal(now);
+        addSound(NOTE_E4,noteDurationMs(16,700));
+        return;
+      }
       SpriteSheetRegion r = SpriteSheet::readRegion(sprite_grocery_foodRegions, mealRegion[0]);
       // Hold the food low-centre (belly/paws), just above the ground.
       int16_t ax = ((int16_t)p.frameW - (int16_t)r.width) / 2;
@@ -868,6 +1297,7 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void updateEating(unsigned long now) {
+      if (white()) { updateWhiteMeal(now); return; }
       if (now >= eatPhaseUntilMs) {
         eatPhase++;
         if (eatPhase >= 3) {
@@ -888,6 +1318,7 @@ class Scene_PetTotoro : public GameScene {
 
     void finishEating(unsigned long now) {
       eating = false;
+      if (paws) { paws->setPos(-100,360); paws->requestRedraw(); }
       // Park the empty food off-screen so renderScene erases it (it is freed on
       // destroyScene); keep the pointer valid until then.
       if (foodAttach != NULL) {
@@ -920,6 +1351,7 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
 
+      hasWalkTarget = false;
       const PetTotoroStats &mood = PetTotoroState::stats();
 
       // An empty stomach beats every other urge: stand still and clutch it.
@@ -931,31 +1363,45 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
 
-      // Wander, sit, dance, or stand. (Sleep stays disabled for now.)
-      int pick = random(0, p.hasEyes ? 4 : 3);
-      p.pose = (pick == 0) ? TOTORO_POSE_WALK
-             : (pick == 1) ? TOTORO_POSE_SIT
-             : (pick == 2) ? TOTORO_POSE_STAND
-                           : TOTORO_POSE_DANCE;
-      // Ambient mood cue: a low / unhappy Totoro would rather rest than romp.
-      if ((mood.happiness < PET_STAT_PER_PIP) &&
-          (p.pose == TOTORO_POSE_WALK || p.pose == TOTORO_POSE_DANCE)) {
-        p.pose = TOTORO_POSE_SIT;
+      // Settle before dozing. A nap never interrupts an errand or a meal.
+      const bool tired = (int32_t)(now - napDueMs) >= 0;
+      if (tired && p.pose == TOTORO_POSE_SIT) {
+        p.pose = TOTORO_POSE_SLEEP;
+        p.poseFrameB = false;
+        p.poseFrameMs = now;
+        p.nextPoseMs = now + random(PET_NAP_MIN_MS, PET_NAP_MAX_MS);
+        p.avatar->setVelocity(0, 0);
+        setMirrored(p, false);
+        applyPoseFrame(p, TOTORO_RGN_SIT);
+        return;
       }
-      switch (p.pose) {
-        case TOTORO_POSE_WALK: {
-          bool right = (random(0, 2) == 0);
-          p.avatar->setVelocity(right ? PET_WALK_SPEED : -PET_WALK_SPEED, 0);
-          setMirrored(p, right);
-          p.poseFrameB = false;
-          p.poseFrameMs = now;
-          applyPoseFrame(p, TOTORO_RGN_WALK_A);
-          break;
+
+      bool quiet = mood.happiness < PET_STAT_PER_PIP;
+      int pick = random(100);
+      if (white() && !tired && !quiet && pick>=85) {
+        startHop(p,now);
+        return;
+      }
+      if (!tired && !quiet && pick < 50) {
+        // Choose a reachable destination with room for at least a few steps.
+        int last = PET_WALK_MAX_X - p.avatar->width;
+        int x = (int)p.avatar->x;
+        int dest = random(PET_WALK_MIN_X, last + 1);
+        if (abs(dest - x) < 24) {
+          dest = x < (PET_WALK_MIN_X + last) / 2 ? last : PET_WALK_MIN_X;
         }
+        walkTo(dest, now, false, true);
+        return;
+      }
+      p.pose = (tired || quiet || pick < 80) ? TOTORO_POSE_SIT
+             : (pick >= 96 && mood.happiness >= 60) ? TOTORO_POSE_DANCE
+             : TOTORO_POSE_STAND;
+      switch (p.pose) {
         case TOTORO_POSE_SIT:
+          p.nextPoseMs = now + (tired ? 4000L : random(6000, 15000));
           p.avatar->setVelocity(0, 0);
           // Half the time it flops down side-on, keeping the way it faced.
-          if (p.hasEyes && random(0, 2) == 0) {
+          if (!white() && p.hasEyes && random(0, 2) == 0) {
             applyPoseFrame(p, TOTORO_RGN_SIT_SIDE);
           } else {
             setMirrored(p, false);
@@ -969,12 +1415,9 @@ class Scene_PetTotoro : public GameScene {
           p.poseFrameMs = now;
           applyPoseFrame(p, TOTORO_RGN_DANCE);
           break;
-        // case TOTORO_POSE_SLEEP:
-        //   p.avatar->setVelocity(0, 0);
-        //   applyPoseFrame(p, TOTORO_RGN_SLEEP);
-        //   break;
         case TOTORO_POSE_STAND:
         default:
+          if (white()) p.nextPoseMs=now+8220;
           p.avatar->setVelocity(0, 0);
           setMirrored(p, false);
           applyPoseFrame(p, TOTORO_RGN_STAND);
@@ -993,10 +1436,26 @@ class Scene_PetTotoro : public GameScene {
       // Hunger overrides the timer in both directions, so feeding the pet
       // perks it up straight away instead of after the pose hold expires.
       bool starving = p.hasEyes && PetTotoroState::stats().hunger < PET_HUNGRY_POSE_THRESHOLD;
-      if (now >= p.nextPoseMs || starving != (p.pose == TOTORO_POSE_HUNGRY)) {
+      bool due = (int32_t)(now - p.nextPoseMs) >= 0;
+      if (white() && p.pose==TOTORO_POSE_JUMP) {
+        if (!starving) { advanceWhite(p,now); return; }
+        p.avatar->setPos(p.avatar->x,petGroundY(p));
+      }
+      if (!starving && p.pose == TOTORO_POSE_SLEEP) {
+        if (due) {
+          wakePet(p, now);
+        } else if (white()) { advanceWhite(p,now);
+        } else if (now - p.poseFrameMs >= 1400) {
+          p.poseFrameMs = now;
+          p.poseFrameB = !p.poseFrameB;
+        }
+        return;
+      }
+      if (due || starving != (p.pose == TOTORO_POSE_HUNGRY)) {
         chooseNewPose(p, now);
         return;
       }
+      if (white()) { advanceWhite(p,now); return; }
       if (p.pose == TOTORO_POSE_WALK && (now - p.poseFrameMs) >= PET_WALK_FRAME_MS) {
         p.poseFrameMs = now;
         p.poseFrameB = !p.poseFrameB;
@@ -1175,8 +1634,8 @@ class Scene_PetTotoro : public GameScene {
       // would also get it once the finger lifted and fire a second behaviour on
       // top of the drag.
       TouchSampler::abortEpisode();
-      hasWalkTarget = false;
 #endif
+      hasWalkTarget = false;
       p.avatar->setVelocity(0, 0);
       // Held up with its arms out, and it keeps that pose until it is let go.
       p.pose = TOTORO_POSE_DANCE;
@@ -1279,7 +1738,7 @@ class Scene_PetTotoro : public GameScene {
       p.poseFrameB = false;
       p.poseFrameMs = now;
       setMirrored(p, false);
-      // The expressive regions only exist on the baby and adult sheets.
+      // The expressive regions only exist on all growth sheets.
       applyPoseFrame(p, p.hasEyes ? region : TOTORO_RGN_STAND);
       p.nextPoseMs = now + holdMs;
       p.avatar->requestRedraw();
@@ -1299,8 +1758,10 @@ class Scene_PetTotoro : public GameScene {
       addSound(NOTE_A5, noteDurationMs(20, 900));
     }
 
-    // Walk to a spot and stop there, rather than the usual wall-to-wall wander.
-    void walkTo(int16_t destX, unsigned long now, bool flee) {
+#endif
+
+    // Walk to a spot and stop there.
+    void walkTo(int16_t destX, unsigned long now, bool flee, bool idle = false) {
       Pet &p = pets[0];
       if (p.avatar == NULL || PetTotoroState::isSick()) {
         return;  // a sick pet stays where it is, as it does for every other pose
@@ -1314,6 +1775,7 @@ class Scene_PetTotoro : public GameScene {
         destX = (int16_t)maxX;
       }
 
+      wandering = idle;
       walkTargetX = destX;
       walkTargetFlee = flee;
       // Which way it ends up facing. For a flee that is the wall it is heading for,
@@ -1328,9 +1790,9 @@ class Scene_PetTotoro : public GameScene {
       }
 
       p.pose = TOTORO_POSE_WALK;
-      const float speed = flee ? PET_FLEE_SPEED : PET_WALK_TO_SPEED;
+      const float speed = idle ? (white()?2.0f:PET_WALK_SPEED) : (flee ? PET_FLEE_SPEED : PET_WALK_TO_SPEED);
       p.avatar->setVelocity(walkTargetRight ? speed : -speed, 0);
-      setMirrored(p, walkTargetRight);
+      setMirrored(p, white() ? !walkTargetRight : walkTargetRight);
       p.poseFrameB = false;
       p.poseFrameMs = now;
       applyPoseFrame(p, TOTORO_RGN_WALK_A);
@@ -1374,11 +1836,12 @@ class Scene_PetTotoro : public GameScene {
         p.pose = TOTORO_POSE_STAND;
         setMirrored(p, false);
         applyPoseFrame(p, TOTORO_RGN_STAND);
-        p.nextPoseMs = now + PET_ATTENTION_HOLD_MS;
+        p.nextPoseMs = now + (wandering ? random(2500, 6000) : PET_ATTENTION_HOLD_MS);
       }
       p.avatar->requestRedraw();
     }
 
+#if defined(TINYML_GESTURE_INFERENCE)
     // Swiped off: trots to the far wall and sulks there. No happiness penalty -
     // the gesture says "go away", and stats already fall on their own when the pet
     // is left alone, so charging for it would punish the player twice.
@@ -1428,6 +1891,8 @@ class Scene_PetTotoro : public GameScene {
       gestureEpisodeCentroid(ep, &gx, &gy);
       const bool onPet = gestureHitPet(ep, gx, gy);
 
+      finishChase(now);
+      endGather(now);
       switch (gesture.label) {
         case GESTURE_DOUBLE_POKE:
           if (onPet) {
@@ -1488,17 +1953,16 @@ class Scene_PetTotoro : public GameScene {
       dragging = false;
       dropping = false;
       dragReleaseTicks = 0;
-#if defined(TINYML_GESTURE_INFERENCE)
       hasWalkTarget = false;
-#endif
       Pet &p = pets[0];
       if (p.avatar != NULL) {
         p.avatar->setVelocity(0, 0);
         p.avatar->setPos(p.avatar->x, petGroundY(p));
+        if (white() && (p.pose==TOTORO_POSE_WALK || p.pose==TOTORO_POSE_JUMP)) wakePet(p,millis());
       }
     }
 
-    // ---- Radial action menu -------------------------------------------------
+    // ---- Carousel action menu -------------------------------------------------
 
     bool tapOnPet(uint16_t x, uint16_t y) {
       Avatar *a = pets[0].avatar;
@@ -1513,47 +1977,6 @@ class Scene_PetTotoro : public GameScene {
       if (petSession == 0 && now >= petCooldownUntilMs) {
         petSession = PET_PET_MAX_SESSION;
       }
-    }
-
-    void getIconPos(int i, int16_t *ix, int16_t *iy) {
-      float angle = (-90.0f + (float)i * (360.0f / PET_MENU_ITEMS)) * 0.01745329f;
-      *ix = PET_MENU_CENTER_X + (int16_t)round(cos(angle) * PET_MENU_RING_RADIUS);
-      *iy = PET_MENU_CENTER_Y + (int16_t)round(sin(angle) * PET_MENU_RING_RADIUS);
-    }
-
-    static bool within(uint16_t tx, uint16_t ty, int16_t cx, int16_t cy, int16_t r) {
-      int32_t dx = (int32_t)tx - cx;
-      int32_t dy = (int32_t)ty - cy;
-      return (dx * dx + dy * dy) <= (int32_t)r * r;
-    }
-
-    const char *menuLabel(int i) {
-      switch (i) {
-        case PET_MENU_PLAY: return "Play";
-        case PET_MENU_EAT: return "Eat";
-        case PET_MENU_PET: return "Pet";
-        case PET_MENU_BATHE: return "Bath";
-        case PET_MENU_STATUS: return "Info";
-        case PET_MENU_SETTINGS: return "Set";
-      }
-      return "";
-    }
-
-    uint16_t menuColor(int i) {
-      switch (i) {
-        case PET_MENU_PLAY: return rgb565(80, 150, 220);
-        case PET_MENU_EAT: return rgb565(210, 150, 70);
-        case PET_MENU_PET: return rgb565(220, 110, 150);
-        case PET_MENU_BATHE: return rgb565(70, 190, 190);
-        case PET_MENU_STATUS: return rgb565(140, 150, 165);
-        case PET_MENU_SETTINGS: return rgb565(150, 165, 110);
-      }
-      return rgb565(120, 120, 120);
-    }
-
-    bool menuItemEnabled(int i) {
-      (void)i;
-      return true;
     }
 
     // Which ring icon a care action points at. Info and Settings are not care
@@ -1574,45 +1997,88 @@ class Scene_PetTotoro : public GameScene {
       hintedMenuItem = menuItemForCareAction(careHint.action);
     }
 
-    void drawMenuIcon(int i) {
-      int16_t ix = 0, iy = 0;
-      getIconPos(i, &ix, &iy);
-      bool enabled = menuItemEnabled(i);
-      uint16_t color = enabled ? menuColor(i) : rgb565(64, 68, 64);
-      uint16_t textColor = enabled ? TFT_WHITE : rgb565(150, 155, 150);
-      _tft->fillCircle(ix, iy, PET_MENU_ICON_RADIUS, color);
-      _tft->drawCircle(ix, iy, PET_MENU_ICON_RADIUS, rgb565(18, 22, 18));
-      if (i == hintedMenuItem) {
-        // Two rings just outside the icon; the 26px gap between neighbours
-        // leaves room for them without touching the next icon.
-        uint16_t ring = rgb565(255, 235, 120);
-        _tft->drawCircle(ix, iy, PET_MENU_ICON_RADIUS + 2, ring);
-        _tft->drawCircle(ix, iy, PET_MENU_ICON_RADIUS + 3, ring);
+    int menuIndex = 0, menuSteps = 0, menuPhase = 0;
+    bool menuContact = false;
+    int pressX = 0, pressY = 0, lastX = 0, lastY = 0;
+
+    // A five-position window onto a cyclic action list. Composite one row
+    // at a time so slides need neither a framebuffer nor a full-room redraw.
+    void drawMenu() {
+      struct Item { int x, y, size, id; } visible[5];
+      for (int i = -2; i <= 2; ++i) {
+        int q = 4*i - menuPhase;
+        int size = 70 - min(abs(q),4)*3 - max(0,abs(q)-4)*2;
+        visible[i+2] = {120 + q*58/4 - size/2, 50 + 9*q*q/16 - size/2,
+                        size, (menuIndex+i+PET_MENU_ITEMS)%PET_MENU_ITEMS};
       }
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(textColor, color);
-      _tft->drawString(menuLabel(i), ix, iy, 2);
-      _tft->setTextDatum(TL_DATUM);
+      _tft->startWrite();
+      _tft->setAddrWindow(0,0,240,136);
+      uint16_t *line = renderbuf[0];
+      for (int y=0;y<136;++y) {
+        drawBg2Buffer(0,y,240,line);
+        for (const Item &it : visible) {
+          if (y<it.y || y>=it.y+it.size) continue;
+          int sy=(y-it.y)*70/it.size;
+          for (int x=max(0,it.x);x<min(240,it.x+it.size);++x) {
+            int sx=it.id*70+(x-it.x)*70/it.size;
+            if (spriteAssetMaskBit(&home_menu,sx,sy)) {
+              uint16_t color=spriteAssetPixelRgb565(&home_menu,sx,sy);
+              if (it.id==hintedMenuItem && sy<14 && abs(sx%70-35)<4)
+                color=TFT_GREEN;
+              line[x]=color;
+            }
+          }
+        }
+        if (y>=10 && y<=17)
+          for (int x=120-(17-y);x<=120+(17-y);++x) line[x]=TFT_YELLOW;
+        if (y>=87 && y<119) {
+          int sy=70+32*(menuIndex/3)+y-87;
+          for (int x=0;x<114;++x) {
+            int sx=114*(menuIndex%3)+x;
+            if (spriteAssetMaskBit(&home_menu,sx,sy))
+              line[63+x]=spriteAssetPixelRgb565(&home_menu,sx,sy);
+          }
+        }
+        _tft->pushPixels(line,240);
+      }
+      _tft->endWrite();
     }
 
-    void drawMenu() {
-      int16_t cx = PET_MENU_CENTER_X;
-      int16_t cy = PET_MENU_CENTER_Y;
-
-      _tft->fillCircle(cx, cy, PET_MENU_PANEL_RADIUS, rgb565(16, 20, 16));
-      _tft->drawCircle(cx, cy, PET_MENU_PANEL_RADIUS, rgb565(90, 110, 90));
-      _tft->drawCircle(cx, cy, PET_MENU_PANEL_RADIUS - 1, rgb565(58, 72, 58));
-
-      for (int i = 0; i < PET_MENU_ITEMS; i++) {
-        drawMenuIcon(i);
+    void updateCarousel(bool down, const GameInput &input, boolean *change, int *scene) {
+      if (input.leftPressed) --menuSteps;
+      if (input.rightPressed) ++menuSteps;
+      bool select=input.homePressed;
+      if (down) {
+#if defined(TINYML_GESTURE_INFERENCE)
+        TouchSampler::abortEpisode();
+#endif
+        uint16_t x,y;
+        if (getTouchPoint(_tft,&x,&y)) {
+          if (!menuContact && !wasTouching) {
+            pressX=x; pressY=y; menuContact=true;
+          }
+          lastX=x; lastY=y;
+        }
+      } else if (menuContact) {
+        menuContact=false;
+        int dx=lastX-pressX;
+        if (abs(dx)>=18 && abs(dx)>abs(lastY-pressY)) menuSteps+=dx<0?1:-1;
+        else if (pressY>=120 || lastY>=120) { closeOverlays(); return; }
+        else if (pressX<91) menuSteps-=pressX<32?2:1;
+        else if (pressX>149) menuSteps+=pressX>208?2:1;
+        else select=true;
       }
-
-      _tft->fillCircle(cx, cy, PET_MENU_CLOSE_RADIUS, rgb565(74, 42, 42));
-      _tft->drawCircle(cx, cy, PET_MENU_CLOSE_RADIUS, rgb565(200, 120, 120));
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(TFT_WHITE, rgb565(74, 42, 42));
-      _tft->drawString("X", cx, cy, 2);
-      _tft->setTextDatum(TL_DATUM);
+      if (menuSteps || menuPhase) {
+        // Finish the current step even if another input reverses direction.
+        int dir=menuPhase ? (menuPhase>0?1:-1) : (menuSteps>0?1:-1);
+        menuPhase+=dir;
+        if (abs(menuPhase)==4) {
+          menuIndex=(menuIndex+dir+PET_MENU_ITEMS)%PET_MENU_ITEMS;
+          menuPhase=0;
+          menuSteps-=dir;
+        }
+        drawMenu();
+      } else if (select) activateMenuItem(menuIndex,change,scene);
     }
 
     // Full repaint of the room beneath any overlay (background + pet).
@@ -1624,6 +2090,10 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void openMenu() {
+      finishChase(millis());
+      endGather(millis());
+      menuSteps=menuPhase=0;
+      menuContact=false;
       menuOpen = true;
       playOpen = false;
       refreshCareHint();
@@ -1636,7 +2106,7 @@ class Scene_PetTotoro : public GameScene {
     void openPlayMenu() {
       playOpen = true;
       menuOpen = false;
-      repaintRoom();
+      playPicker.open(millis());
       drawPlayMenu();
       addSound(NOTE_C5, noteDurationMs(24, 900));
     }
@@ -1645,22 +2115,6 @@ class Scene_PetTotoro : public GameScene {
       menuOpen = false;
       playOpen = false;
       repaintRoom();
-    }
-
-    void handleMenuTouch(uint16_t tx, uint16_t ty, boolean *needChangeScene, int *nextSceneIndex) {
-      if (within(tx, ty, PET_MENU_CENTER_X, PET_MENU_CENTER_Y, PET_MENU_CLOSE_RADIUS)) {
-        closeOverlays();
-        return;
-      }
-      for (int i = 0; i < PET_MENU_ITEMS; i++) {
-        int16_t ix = 0, iy = 0;
-        getIconPos(i, &ix, &iy);
-        if (within(tx, ty, ix, iy, PET_MENU_ICON_RADIUS)) {
-          activateMenuItem(i, needChangeScene, nextSceneIndex);
-          return;
-        }
-      }
-      closeOverlays();  // tapped an empty part of the panel
     }
 
     void activateMenuItem(int i, boolean *needChangeScene, int *nextSceneIndex) {
@@ -1687,7 +2141,12 @@ class Scene_PetTotoro : public GameScene {
           break;
         case PET_MENU_BATHE:
           doBathe();
-          closeOverlays();
+          if (white()) {
+            menuOpen=false;
+            bathFrame=0;
+            bathSince=millis();
+            updateBath(bathSince);
+          } else closeOverlays();
           break;
         case PET_MENU_EAT:
           addSound(NOTE_G5, noteDurationMs(8, 800));
@@ -1703,137 +2162,47 @@ class Scene_PetTotoro : public GameScene {
 
     // ---- Play sub-menu (game picker) ---------------------------------------
 
-    static const int PET_PLAY_GAME_COUNT = 7;
+    PlayCarousel playPicker;
 
-    const char *playGameLabel(int i) {
-      switch (i) {
-        case 0: return "Acorn Catch";
-        case 1: return "Tic-Tac-Toe";
-        case 2: return "Whack-a-Mole";
-        case 3: return "Cat Bus Cross";
-        case 4: return "Slide Puzzle";
-        case 5: return "Klotski";
-        case 6: return "Four in a Row";
+    void drawPlayMenu(bool full = true, bool selected = false) {
+      int y0 = full ? 0 : PlayCarousel::top;
+      int y1 = full ? 320 : PlayCarousel::top + PlayArt::height;
+      if (selected) y1 = 240; // include the selection dots
+      bool wide = full || selected;
+      int width = wide ? 240 : PlayArt::width;
+      _tft->startWrite();
+      _tft->setAddrWindow(wide ? 0 : PlayCarousel::left, y0, width, y1-y0);
+      for (int y=y0; y<y1; ++y) {
+        playPicker.row(y, renderbuf[0], wide);
+        _tft->pushPixels(renderbuf[0], width);
       }
-      return "";
+      _tft->endWrite();
     }
 
-    int playGameScene(int i) {
-      switch (i) {
-        case 0: return SCENE_ACORN_CATCH;
-        case 1: return SCENE_TIC_TAC_TOE;
-        case 2: return SCENE_WHACK_A_MOLE;
-        case 3: return SCENE_CAT_BUS_CROSS;
-        case 4: return SCENE_SLIDE_PUZZLE;
-        case 5: return SCENE_KLOTSKI;
-        case 6: return SCENE_CONNECT_FOUR;
-      }
-      return SCENE_PET_TOTORO;
-    }
-
-    uint16_t playGameColor(int i) {
-      switch (i) {
-        case 0: return rgb565(200, 150, 70);
-        case 1: return rgb565(90, 160, 200);
-        case 2: return rgb565(150, 120, 200);
-        case 3: return rgb565(220, 120, 80);
-        case 4: return rgb565(110, 175, 130);
-        case 5: return rgb565(180, 140, 90);
-        case 6: return rgb565(140, 185, 70);
-      }
-      return rgb565(120, 120, 120);
-    }
-
-    // The panel, in one place so the layout below and the tap-outside-to-dismiss
-    // test in handlePlayTouch() cannot disagree about where its edges are.
-    void playPanelRect(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
-      *x = 10;
-      *y = 60;
-      *w = SCREENWIDTH - 20;
-      *h = 250;
-    }
-
-    // Two columns, filled left to right. One column would need buttons too short
-    // to read, and the widest label ("Cat Bus Cross") needs ~87px, which is what
-    // sets the 104px column width. An odd game out sits centred on its own row.
-    void playButtonRect(int i, int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
-      *w = 104;
-      *h = 34;
-      *y = 102 + (i / 2) * (*h + 6);
-      bool aloneOnRow = (i == PET_PLAY_GAME_COUNT - 1) && (i % 2 == 0);
-      if (aloneOnRow) {
-        *x = (SCREENWIDTH - *w) / 2;
-      } else {
-        *x = (i % 2 == 0) ? 12 : 124;
-      }
-    }
-
-    void backButtonRect(int16_t *x, int16_t *y, int16_t *w, int16_t *h) {
-      *w = 120;
-      *h = 32;
-      *x = (SCREENWIDTH - *w) / 2;
-      *y = 264;
-    }
-
-    void drawPlayMenu() {
-      int16_t px, py, pw, ph;
-      playPanelRect(&px, &py, &pw, &ph);
-      _tft->fillRoundRect(px, py, pw, ph, 12, rgb565(18, 22, 18));
-      _tft->drawRoundRect(px, py, pw, ph, 12, rgb565(90, 110, 90));
-
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(rgb565(232, 232, 210), rgb565(18, 22, 18));
-      _tft->drawString("Play", SCREENWIDTH / 2, py + 22, 4);
-
-      for (int i = 0; i < PET_PLAY_GAME_COUNT; i++) {
-        int16_t x, y, w, h;
-        playButtonRect(i, &x, &y, &w, &h);
-        uint16_t c = playGameColor(i);
-        _tft->fillRoundRect(x, y, w, h, 8, c);
-        _tft->drawRoundRect(x, y, w, h, 8, rgb565(20, 24, 20));
-        _tft->setTextColor(TFT_WHITE, c);
-        _tft->drawString(playGameLabel(i), x + w / 2, y + h / 2, 2);
-      }
-
-      int16_t bx, by, bw, bh;
-      backButtonRect(&bx, &by, &bw, &bh);
-      _tft->fillRoundRect(bx, by, bw, bh, 8, rgb565(70, 74, 70));
-      _tft->drawRoundRect(bx, by, bw, bh, 8, rgb565(150, 155, 150));
-      _tft->setTextColor(TFT_WHITE, rgb565(70, 74, 70));
-      _tft->drawString("Back", SCREENWIDTH / 2, by + bh / 2, 2);
-      _tft->setTextDatum(TL_DATUM);
-    }
-
-    static bool inRect(uint16_t tx, uint16_t ty, int16_t x, int16_t y, int16_t w, int16_t h) {
-      return (tx >= x && tx < x + w && ty >= y && ty < y + h);
-    }
-
-    void handlePlayTouch(uint16_t tx, uint16_t ty, boolean *needChangeScene, int *nextSceneIndex) {
-      for (int i = 0; i < PET_PLAY_GAME_COUNT; i++) {
-        int16_t x, y, w, h;
-        playButtonRect(i, &x, &y, &w, &h);
-        if (inRect(tx, ty, x, y, w, h)) {
-          addSound(NOTE_G5, noteDurationMs(8, 800));
-          addSound(NOTE_C5, noteDurationMs(8, 800));
-          *needChangeScene = true;
-          *nextSceneIndex = playGameScene(i);
-          return;
-        }
-      }
-
-      int16_t bx, by, bw, bh;
-      backButtonRect(&bx, &by, &bw, &bh);
-      if (inRect(tx, ty, bx, by, bw, bh)) {
-        openMenu();  // back to the radial menu
+    void updatePlayMenu(bool down, const GameInput &input, uint32_t now,
+                        boolean *change, int *scene) {
+#if defined(TINYML_GESTURE_INFERENCE)
+      if (down) TouchSampler::abortEpisode();
+#endif
+      uint16_t x=0, y=0;
+      bool valid = down && getTouchPoint(_tft, &x, &y);
+      auto action = playPicker.contact(down, wasTouching, valid, x, y);
+      if (input.homePressed || action==PlayCarousel::Back) {
+        openMenu();
         return;
       }
-
-      // Tap outside the panel dismisses to the room.
-      int16_t px, py, pw, ph;
-      playPanelRect(&px, &py, &pw, &ph);
-      if (!inRect(tx, ty, px, py, pw, ph)) {
-        closeOverlays();
+      if (input.leftPressed || action==PlayCarousel::Previous) playPicker.step(-1);
+      if (input.rightPressed || action==PlayCarousel::Next) playPicker.step(1);
+      if (action==PlayCarousel::Start && !playPicker.turning()) {
+        addSound(NOTE_G5, noteDurationMs(8, 800));
+        addSound(NOTE_C5, noteDurationMs(8, 800));
+        *change = true;
+        *scene = playPicker.scene();
+        return;
       }
+      auto refresh = playPicker.tick(now);
+      if (refresh!=PlayCarousel::Idle)
+        drawPlayMenu(false, refresh==PlayCarousel::Selected);
     }
 
     // Pick a random sweet nothing and pop it in a speech bubble above Totoro.

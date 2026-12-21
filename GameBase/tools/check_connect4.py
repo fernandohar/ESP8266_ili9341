@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Mirror Scene_ConnectFour's CPU and report how strong it actually is.
 
-The scene's difficulty is search depth and nothing else, so the two depth
-constants are the whole difficulty design and they deserve a measurement rather
-than a guess. This reads them - along with the evaluation weights - straight out
-of the header, replays the same negamax against the same evaluation, and reports:
+Read search depths, evaluation weights and mistake rates from the scene.
+Simulate the same final choice among legal columns and report
 
   * the size of the board's line table, which the scene builds at load time;
   * head-to-head results between the shipped easy and hard settings;
@@ -40,6 +38,11 @@ WIN_SCORE = const("CONNECT4_WIN_SCORE")
 CENTER_WEIGHT = const("CONNECT4_CENTER_WEIGHT")
 DEPTH_EASY = const("CONNECT4_DEPTH_EASY")
 DEPTH_HARD = const("CONNECT4_DEPTH_HARD")
+
+MISTAKES = {
+    DEPTH_EASY: const("CONNECT4_MISTAKE_PCT_EASY"),
+    DEPTH_HARD: const("CONNECT4_MISTAKE_PCT_HARD"),
+}
 
 WEIGHT = [
     int(v) for v in re.search(
@@ -172,7 +175,10 @@ def choose_column(b, h, p, depth, rng):
     if not scores:
         return -1, 0
     top = max(scores.values())
-    return rng.choice([c for c, v in scores.items() if v == top]), leaf_evals[0]
+    weaker = [c for c in sorted(scores) if scores[c] < top]
+    if weaker and rng.randrange(100) < MISTAKES.get(depth, 0):
+        return rng.choice(weaker), leaf_evals[0]
+    return rng.choice([c for c in sorted(scores) if scores[c] == top]), leaf_evals[0]
 
 
 def play(first, second, rng, peak=None):
@@ -217,16 +223,15 @@ def main():
     ok = len(WINDOWS) == expected
     print(f"board {COLS}x{ROWS}, lines of {NEED}: {len(WINDOWS)} "
           f"({'as expected' if ok else f'EXPECTED {expected}'})")
-    print(f"shipped depths: easy={DEPTH_EASY} hard={DEPTH_HARD}, "
-          f"window weights={WEIGHT}, centre={CENTER_WEIGHT}")
+    print(f"easy depth {DEPTH_EASY} ({MISTAKES[DEPTH_EASY]}% slips), "
+          f"hard depth {DEPTH_HARD} ({MISTAKES[DEPTH_HARD]}% slips)")
 
     peak = {}
     print(f"\nhard vs easy, {games} games with alternating first move:")
     tally = match(DEPTH_HARD, DEPTH_EASY, games, seed=11, peak=peak)
     print(f"  hard {tally['a']} - easy {tally['b']}  (draws {tally['draw']})")
 
-    print(f"\neasy vs a first-column-only opponent, {games} games "
-          f"(easy must still punish that):")
+    print(f"\neasy vs depth 1 without slips, {games} games:")
     tally = match(DEPTH_EASY, 1, games, seed=12, peak=peak)
     print(f"  easy {tally['a']} - depth-1 {tally['b']}  (draws {tally['draw']})")
 

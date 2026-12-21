@@ -11,15 +11,33 @@ launches seven mini-games plus a Settings screen with touch calibration.
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Home (Scene_PetTotoro)** | Home screen. Our pet, will walk around in the home screen.To start interaction, press "Home" button or tap Pet to launch menu                                       |
 | **Acorn Catch**            | Catch falling acorns before Chu (the rival) grabs them; dodge falling soot; acorns speed up over time and the clock extends as you collect. Reach the target to win. |
-| **Tic-Tac-Toe**            | Play 1P vs. a blocking/winning CPU or 2P hot-seat, on a grass board with Mei/Cat-Bus tokens.                                                                         |
-| **Whack-a-Mole**           | Timed rounds: tap the soot-moles as they pop up across five levels.                                                                                                  |
-| **Cat Bus Cross**          | Frogger-style: hop Mei up five soot-patrolled lanes to the Goal sign, with three attempts per round.                                                                 |
+| **Tic-Tac-Toe** | Play as Cat Bus against Mei (CPU), or take turns locally on a wooden grid over the home forest. |
+| **Susuwatari Hunt**        | Tap soot sprites as they appear in timed rounds across five levels.                                                                                                  |
+| **Cat Bus Cross** | Guide Mei through staggered gates to the bus stop. Avoid soot sprites and Cat Buses across five roads. Three lives. Choose Easy, Hard or Expert. |
 | **Slide Puzzle**           | The Totoro poster cut into a 3x4 sliding-tile board, freshly scrambled every round. Time Attack gives you 20 s; Normal is untimed but still pays the full purse for a sub-20 s solve. |
-| **Klotski**                | Hua Rong Dao: drag the blocks aside to free Totoro through the gap at the foot of the frame. Three fixed boards - easy, medium and the classic 116-step Hengdao Lima - and beating half again as many steps as a perfect solve pays a bonus. |
-| **Four in a Row**          | Connect Four on the lime green Ghibli board: tap a column and a white Totoro or a soot sprite drops down it. 1P against a searching CPU on easy or hard, or 2P hot seat. |
+| **Four in a Row** | Drop red and yellow discs into a wooden board. Play against the CPU or a second player. When a weaker legal move exists, the CPU picks one 15% of the time on Easy and 4% on Hard. |
+| **Forest Descent** | Guide Mei down 15 branches on Easy or 30 on Hard to reach the flowered forest floor. |
 | **Coin Reward**            | Shared payout screen. Every mini-game exits through it, banking and announcing the coins earned before returning home.                                               |
 | **Settings**               | Touch calibration (see below).                                                                                                                                       |
 
+
+**Forest Descent** — Pick Easy or Hard with Left/Right and Home, or tap a mode.
+Hold Left/Right or touch either half of the screen to run. Walk off a branch to
+drop, then steer in the air. Stay between the top bar and the bottom edge.
+You have three lives and restart on your last landing. Hard adds slippery moss,
+stumps blocking one end and cracked wood that shakes after 0.6 s and breaks after
+1.2 s of standing. Escape for 10 coins on Easy or 20 on Hard, plus two per acorn.
+Tap after a round to replay or press Home to exit.
+
+**Cat Bus Cross controls** — Select with Left/Right and Home, or tap a difficulty. At READY press Home or tap to start. Press Home or tap the upper half to hop through a green arrow. Hold Left or Right, or touch the corresponding side of the lower half, to move along a road. A blocked hop costs no life. After a round, tap to change difficulty or press Home to exit.
+
+| Mode | Buses / soot | Speed | Flood starts | Time per row | Win reward |
+|---|---|---|---|---|---|
+| Easy | 2 / 6 | Normal | Never | — | 1× |
+| Hard | 4 / 6 | +25% | 10 s | 1 s | 2× |
+| Expert | 4 / 8 | +35% | 8 s | 0.8 s | 3× |
+
+Expert chooses one of 32 gate layouts per round. In Hard and Expert, watch for soot peeking up during the final three seconds before the start strip floods. Each lost life resets the flood clock. Acorns add two coins each on a win. A leaf protects Mei from one traffic collision, but the flood still costs a life.
 
 > For contributors / AI agents: see `[AGENTS.md](AGENTS.md)` for the asset
 > (sprite/background) generation pipeline and the rendering rules
@@ -48,6 +66,32 @@ different touch controller and skips calibration.
 
 
 
+## Flash layout for 4 MiB hardware
+
+The `esp32-hw` environment and its derivatives use [max_app.csv](max_app.csv).
+Wokwi uses the separate Arduino `min_spiffs.csv` layout with two 1,920 KiB app slots to fit the game artwork. The table below applies only to hardware.
+
+| Partition | Start | Size | Contents |
+| --- | --- | --- | --- |
+| `nvs` | `0x9000` | 20 KiB | Pet save, game progress and touch calibration |
+| `app0` (factory) | `0x10000` | 4,032 KiB | Game, sprites and backgrounds |
+
+The first 64 KiB includes the bootloader, partition table, NVS and alignment
+space. Use USB for updates. There is no second OTA slot, SPIFFS or flash
+core dump storage. The Arduino core may log a missing core dump partition
+at boot. Check for `Start up Completed` on serial to confirm startup.
+
+A normal upload preserves NVS. Before migrating from the default 4 MiB
+layout, back up NVS to a new file outside the repository. For example,
+with esptool 4 on macOS, adjust the port for your board.
+
+```bash
+esptool.py --chip esp32 --port /dev/cu.usbserial-0001 read_flash 0x9000 0x5000 ~/pet-nvs-$(date +%Y%m%d-%H%M%S).bin
+```
+
+Verify the backup is 20,480 bytes. Use the normal upload below to install
+both the partition table and firmware. Avoid a full erase when migrating.
+
 ## Flash to the physical board
 
 The board enumerates as `/dev/cu.usbserial-0001` on macOS (yours may differ; run
@@ -59,10 +103,6 @@ pio run -t upload
 
 # Open the serial monitor (115200 baud)
 pio device monitor
-
-# Full wipe of flash + NVS (also clears saved touch calibration), then reflash
-pio run -t erase
-pio run -t upload
 ```
 
 If upload fails with "port is busy / Resource temporarily unavailable", a serial
@@ -208,7 +248,10 @@ There are four ways — you can never get locked out:
 
 
 
-### Factory-reset the calibration
+### Factory-reset the board
+
+**This also deletes the pet save and game progress.** Use the recalibration
+procedure above to reset touch calibration alone.
 
 ```bash
 pio run -t erase     # wipes flash + NVS (clears saved calibration)

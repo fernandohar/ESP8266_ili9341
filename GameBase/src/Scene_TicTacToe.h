@@ -9,7 +9,7 @@
 #include "ml/MLGameHooks.h"
 #include "SpriteSheet.h"
 #include "TouchInput.h"
-#include "image_grass_tile.h"
+#include "image_pet_forest.h"
 #include "sprite_ttt_grid.h"
 
 // Coins awarded for a decisive Tic-Tac-Toe result (player win in 1P, or any
@@ -17,13 +17,7 @@
 #define TTT_WIN_COINS 6
 #include "sprite_ttt_tokens.h"
 
-// Grass board rendered from a tiny 50x50 grass tile repeated across the whole
-// screen (setBackgroundTile) - this replaces the old ~150 KB full-screen
-// background. The wooden "#" grid is a single transparent overlay Avatar, and
-// the Studio-Ghibli markers (Cat Bus head = X, Mei head = O) are token Avatars
-// composited into the grid cells by renderScene() (see AGENTS.md). A
-// mode-select screen on entry picks 1P (vs CPU) or 2P (hot-seat).
-
+// The wood lattice and transparent pieces share the home forest background.
 #define TTT_EMPTY 0
 #define TTT_X 1   // Cat Bus  -> token region 1
 #define TTT_O 2   // Mei      -> token region 0
@@ -35,32 +29,13 @@
 
 #define TTT_TOKEN_REGION_MEI 0
 #define TTT_TOKEN_REGION_CATBUS 1
-#define TTT_TOKEN_SIZE 46
 
-// Board square: the grid overlay is drawn at (X,Y) sized SIZE x SIZE.
 #define TTT_BOARD_X 15
-#define TTT_BOARD_Y 70
-#define TTT_BOARD_SIZE 210
-
-// Cell centers and internal stick lines, measured from the grid art so tokens
-// land inside the (slightly uneven) hand-drawn stick cells.
-static const int16_t TTT_COL_CX[3] = { 47, 119, 192 };
-static const int16_t TTT_ROW_CY[3] = { 101, 168, 242 };
-#define TTT_VLINE_A 79
-#define TTT_VLINE_B 159
-#define TTT_HLINE_A 133
-#define TTT_HLINE_B 204
-#define TTT_BOARD_MIN_X TTT_BOARD_X
-#define TTT_BOARD_MAX_X (TTT_BOARD_X + TTT_BOARD_SIZE)
-#define TTT_BOARD_MIN_Y TTT_BOARD_Y
-#define TTT_BOARD_MAX_Y (TTT_BOARD_Y + TTT_BOARD_SIZE)
-
-// Status pill sits in the grass strip below the board.
-#define TTT_STATUS_CY 300
-#define TTT_STATUS_H 26
-// The result pill carries a second line, so it reaches further up the strip.
-#define TTT_RESULT_Y 276
-#define TTT_RESULT_H 42
+#define TTT_BOARD_Y 62
+#define TTT_BOARD_SIZE SPRITE_TTT_GRID_WIDTH
+#define TTT_CELL (TTT_BOARD_SIZE / 3)
+static const int16_t TTT_COL_CX[3] = {50, 120, 190};
+static const int16_t TTT_ROW_CY[3] = {97, 167, 237};
 
 // Mode-select buttons.
 #define TTT_BTN_W 184
@@ -124,23 +99,16 @@ class Scene_TicTacToe : public GameScene {
     }
 
     void render() {
-      // Only the PLAYING state animates (tokens dropping in). In MODE_SELECT /
-      // WIN / DRAW the screen is drawn directly (menu, winning line, result)
-      // and must NOT be touched by renderScene(): the hidden token/grid Avatars
-      // still carry their last on-screen positions, so a stray renderScene()
-      // would repaint their old footprints with grass and wipe those overlays.
+      // Keep the directly drawn menu and result decorations intact.
       if (state == TTT_STATE_PLAYING) {
         renderScene();
       }
     }
 
     void initScene() {
-      setBackgroundTile(grass_tile, GRASS_TILE_WIDTH, GRASS_TILE_HEIGHT);
-
-      grid = new Avatar(-300, -300, SPRITE_TTT_GRID_WIDTH, SPRITE_TTT_GRID_HEIGHT,
-                        sprite_ttt_grid, sprite_ttt_gridMask);
-      grid->setVelocity(0, 0);
-      grid->updateInterval = 50;
+      setBackgroundAsset(&pet_forest);
+      grid = SpriteSheet(&sprite_ttt_grid).createAvatar(-300, -300, 0, 0,
+                   SPRITE_TTT_GRID_WIDTH, SPRITE_TTT_GRID_HEIGHT);
       appendAvatar(grid);
 
       SpriteSheet sheet = tokenSheet();
@@ -179,48 +147,71 @@ class Scene_TicTacToe : public GameScene {
     unsigned long suppressTouchUntilMs = 0;
     unsigned long gameStartMs = 0;
 
-    uint16_t colorWood() const { return rgb565(150, 105, 55); }
-    uint16_t colorWoodDark() const { return rgb565(92, 62, 30); }
-    uint16_t colorCream() const { return rgb565(235, 220, 185); }
-    uint16_t colorPanel() const { return rgb565(28, 40, 24); }
+    static constexpr uint16_t ink = 0x2926, pine = 0x19e7, bark = 0x7985;
+    static constexpr uint16_t timber = 0xe508, honey = 0xfed0, cream = 0xffbd;
 
-    SpriteSheet tokenSheet() const {
-      return SpriteSheet(sprite_ttt_tokens, sprite_ttt_tokensMask,
-                         SPRITE_TTT_TOKENS_WIDTH, SPRITE_TTT_TOKENS_HEIGHT);
+    // Bevels stay on the pixel grid. All coordinates below are display pixels.
+    void box(int x, int y, int w, int h, uint16_t c) {
+      _tft->fillRect(x, y, w, h, c);
     }
 
-    // ---- Mode select ---------------------------------------------------
+    void plank(int x, int y, int w, int h, uint16_t face) {
+      box(x + 2, y, w - 4, h, ink);
+      box(x, y + 2, w, h - 4, ink);
+      box(x + 1, y + 2, w - 2, h - 5, bark);
+      box(x + 2, y + 1, w - 4, h - 5, timber);
+      box(x + 3, y + 2, w - 6, 2, honey);
+      box(x + 4, y + 4, w - 8, h - 10, face);
+      for (int px : {x + 7, x + w - 10}) {
+        box(px, y + h/2 - 2, 3, 3, ink);
+        box(px, y + h/2 - 2, 2, 2, honey);
+      }
+    }
+
+    void label(const char *text, int y, uint16_t color, int size = 2, int centerX = SCREENWIDTH / 2) {
+      _tft->setTextDatum(MC_DATUM);
+      _tft->setTextSize(size);
+      _tft->setTextColor(color);
+      _tft->drawString(text, centerX, y, 1);
+      _tft->setTextSize(1);
+      _tft->setTextDatum(TL_DATUM);
+    }
+
+    SpriteSheet tokenSheet() const {
+      return SpriteSheet(&sprite_ttt_tokens);
+    }
+
+    void showHead(int slot, int region, int cx, int cy) {
+      Avatar *a = tokens[slot];
+      tokenSheet().applyRegion(a, SpriteSheet::readRegion(sprite_ttt_tokensRegions, region));
+      a->setPos(cx - a->width / 2, cy - a->height / 2);
+      // The piece was hidden. Only invalidate its destination, leaving the title intact.
+      a->savePreviousRenderPos();
+      a->requestRedraw();
+    }
+
+    void drawTitle() {
+      plank(18, 9, 204, 40, pine);
+      label("TIC TAC TOE", 29, cream);
+    }
 
     void drawModeSelect() {
       grid->setPos(-300, -300);
       hideAllTokens();
+      showHead(0, TTT_TOKEN_REGION_CATBUS, 62, 99);
+      showHead(1, TTT_TOKEN_REGION_MEI, 178, 99);
       renderFullScreen();
-
-      drawPillText("TIC TAC TOE", SCREENWIDTH / 2, 40, 150, 4, colorWoodDark(), colorCream());
-      drawPillText("Choose players", SCREENWIDTH / 2, 74, 120, 2, colorPanel(), colorCream());
-
-      drawButton(TTT_BTN1_Y, "1 PLAYER", "vs Cat Bus CPU");
-      drawButton(TTT_BTN2_Y, "2 PLAYERS", "hot seat");
-
-      _tft->setTextDatum(TL_DATUM);
+      drawTitle();
+      plank(97, 84, 46, 30, bark);
+      label("VS", 99, cream);
+      drawButton(TTT_BTN1_Y, "1 PLAYER", "CAT BUS VS MEI (CPU)");
+      drawButton(TTT_BTN2_Y, "2 PLAYERS", "PASS AND PLAY");
     }
 
-    void drawButton(int16_t y, const char *title, const char *subtitle) {
-      _tft->fillRoundRect(TTT_BTN_X, y, TTT_BTN_W, TTT_BTN_H, 10, colorWood());
-      _tft->drawRoundRect(TTT_BTN_X, y, TTT_BTN_W, TTT_BTN_H, 10, colorCream());
-      _tft->drawRoundRect(TTT_BTN_X + 1, y + 1, TTT_BTN_W - 2, TTT_BTN_H - 2, 9, colorWoodDark());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorCream(), colorWood());
-      _tft->drawString(title, SCREENWIDTH / 2, y + 17, 4);
-      _tft->drawString(subtitle, SCREENWIDTH / 2, y + 38, 2);
-    }
-
-    void drawPillText(const char *text, int16_t cx, int16_t cy, int16_t halfW,
-                      int font, uint16_t bg, uint16_t fg) {
-      _tft->fillRoundRect(cx - halfW, cy - 14, halfW * 2, 28, 8, bg);
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(fg, bg);
-      _tft->drawString(text, cx, cy, font);
+    void drawButton(int y, const char *title, const char *subtitle) {
+      plank(TTT_BTN_X, y, TTT_BTN_W, TTT_BTN_H, pine);
+      label(title, y + 18, cream);
+      label(subtitle, y + 36, honey, 1);
     }
 
     void handleModeSelectTouch() {
@@ -256,6 +247,7 @@ class Scene_TicTacToe : public GameScene {
       grid->requestRedraw();
       hideAllTokens();
       renderFullScreen();
+      drawTitle();
       drawTurnStatus();
       addSound(NOTE_C5, noteDurationMs(16, 800));
     }
@@ -305,28 +297,23 @@ class Scene_TicTacToe : public GameScene {
     void hideAllTokens() {
       for (int i = 0; i < 9; i++) {
         tokens[i]->setPos(-100, -100);
+        // Both callers repaint the full screen. Hidden avatars are skipped by
+        // that pass, so retire their old positions before the next dirty redraw.
+        tokens[i]->savePreviousRenderPos();
       }
     }
 
     void placeMove(int cell, int8_t mark) {
       board[cell] = mark;
       int region = (mark == TTT_X) ? TTT_TOKEN_REGION_CATBUS : TTT_TOKEN_REGION_MEI;
-      tokenSheet().applyRegion(tokens[cell], SpriteSheet::readRegion(sprite_ttt_tokensRegions, region));
-      int col = cell % 3;
-      int row = cell / 3;
-      tokens[cell]->setPos(TTT_COL_CX[col] - TTT_TOKEN_SIZE / 2, TTT_ROW_CY[row] - TTT_TOKEN_SIZE / 2);
-      tokens[cell]->requestRedraw();
+      showHead(cell, region, TTT_COL_CX[cell % 3], TTT_ROW_CY[cell / 3]);
       requestRender();
     }
 
     int cellAt(uint16_t x, uint16_t y) const {
-      if (x < TTT_BOARD_MIN_X || x > TTT_BOARD_MAX_X ||
-          y < TTT_BOARD_MIN_Y || y > TTT_BOARD_MAX_Y) {
-        return -1;
-      }
-      int col = (x < TTT_VLINE_A) ? 0 : (x < TTT_VLINE_B ? 1 : 2);
-      int row = (y < TTT_HLINE_A) ? 0 : (y < TTT_HLINE_B ? 1 : 2);
-      return row * 3 + col;
+      if (x < TTT_BOARD_X || x >= TTT_BOARD_X + TTT_BOARD_SIZE ||
+          y < TTT_BOARD_Y || y >= TTT_BOARD_Y + TTT_BOARD_SIZE) return -1;
+      return (y - TTT_BOARD_Y) / TTT_CELL * 3 + (x - TTT_BOARD_X) / TTT_CELL;
     }
 
     bool isBoardFull() const {
@@ -433,7 +420,7 @@ class Scene_TicTacToe : public GameScene {
       drawWinningLine();
       const char *msg;
       if (numPlayers == 1) {
-        msg = (winner == TTT_X) ? "YOU WIN!" : "CAT BUS LOSES";
+        msg = (winner == TTT_X) ? "YOU WIN!" : "MEI WINS!";
       } else {
         msg = (winner == TTT_X) ? "CAT BUS WINS!" : "MEI WINS!";
       }
@@ -472,48 +459,29 @@ class Scene_TicTacToe : public GameScene {
       if (winningLineCount != 3) {
         return;
       }
-      int a = winningLine[0];
-      int c = winningLine[2];
-      int16_t x0 = TTT_COL_CX[a % 3];
-      int16_t y0 = TTT_ROW_CY[a / 3];
-      int16_t x1 = TTT_COL_CX[c % 3];
-      int16_t y1 = TTT_ROW_CY[c / 3];
-      uint16_t highlight = rgb565(255, 230, 80);
-      for (int d = -2; d <= 2; d++) {
-        _tft->drawLine(x0 + d, y0, x1 + d, y1, highlight);
-        _tft->drawLine(x0, y0 + d, x1, y1 + d, highlight);
+      // Highlight the winning trio without drawing across faces.
+      for (int cell : winningLine) {
+        int cx = TTT_COL_CX[cell % 3], cy = TTT_ROW_CY[cell / 3];
+        for (int dx : {-1, 1}) for (int dy : {-1, 1}) {
+          int x = cx + dx * 26, y = cy + dy * 26;
+          box(x - (dx > 0 ? 9 : 2), y - 2, 12, 5, ink);
+          box(x - 2, y - (dy > 0 ? 9 : 2), 5, 12, ink);
+          box(x - (dx > 0 ? 8 : 1), y - 1, 10, 3, 0xff45);
+          box(x - 1, y - (dy > 0 ? 8 : 1), 3, 10, 0xff45);
+        }
       }
     }
 
     void drawTurnStatus() {
-      const char *text;
-      if (numPlayers == 1) {
-        text = "Your turn  (Cat Bus)";
-      } else {
-        text = (currentMark == TTT_X) ? "Cat Bus's turn" : "Mei's turn";
-      }
-      drawStatusPill(text, colorWoodDark(), colorCream());
+      plank(12, 276, 216, 42, pine);
+      label(currentMark == TTT_X ? "CAT BUS" : "MEI", 291, cream);
+      label(numPlayers == 1 ? "YOUR TURN" : "TO MOVE", 307, honey, 1);
     }
 
-    // Taller than the turn pill so the verdict can carry the replay hint: from
-    // here a tap goes back to the mode select and Home finishes the visit.
     void drawResult(const char *msg) {
-      uint16_t bg = rgb565(60, 40, 20);
-      _tft->fillRoundRect(SCREENWIDTH / 2 - 108, TTT_RESULT_Y, 216, TTT_RESULT_H, 8, bg);
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(rgb565(255, 235, 120), bg);
-      _tft->drawString(msg, SCREENWIDTH / 2, TTT_RESULT_Y + 13, 2);
-      _tft->drawString("Tap to replay", SCREENWIDTH / 2, TTT_RESULT_Y + 30, 2);
-      _tft->setTextDatum(TL_DATUM);
-    }
-
-    void drawStatusPill(const char *text, uint16_t bg, uint16_t fg) {
-      _tft->fillRoundRect(SCREENWIDTH / 2 - 108, TTT_STATUS_CY - TTT_STATUS_H / 2,
-                          216, TTT_STATUS_H, 8, bg);
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(fg, bg);
-      _tft->drawString(text, SCREENWIDTH / 2, TTT_STATUS_CY, 2);
-      _tft->setTextDatum(TL_DATUM);
+      plank(12, 276, 216, 42, bark);
+      label(msg, 291, cream);
+      label("TAP TO REPLAY", 307, honey, 1);
     }
 };
 

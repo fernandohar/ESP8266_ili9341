@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import groupby
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 try:
@@ -53,6 +54,39 @@ class EncodedSheet:
     mask_rows: List[int]
     regions: List[Region]
     preview: Optional[Image.Image]
+    row_rle: bool = False
+
+
+# Only opt-in backgrounds should trade random pixel access for flash savings.
+ROW_RLE_MIN_BYTES = 48 * 1024
+ROW_RLE_MIN_SAVINGS_PCT = 20
+
+
+def compress_rows(sheet: EncodedSheet) -> EncodedSheet:
+    """Store absolute row offsets and pairs of (exclusive end column, palette index)."""
+    if sheet.bpp != 8 or sheet.row_rle:
+        raise ValueError("Row compression requires unpacked 8-bit indices")
+    width = sheet.sheet_width
+    raw_bytes = len(sheet.pixels)
+    if raw_bytes < ROW_RLE_MIN_BYTES or len(sheet.regions) != 1 or width > 255:
+        return sheet
+    offsets = []
+    runs = []
+    for start in range(0, len(sheet.pixels), width):
+        offset = 2 * sheet.sheet_height + len(runs)
+        if offset > 0xffff or offset >= len(sheet.pixels):
+            return sheet
+        offsets.extend(offset.to_bytes(2, "little"))
+        end = 0
+        for index, group in groupby(sheet.pixels[start:start + width]):
+            end += sum(1 for _ in group)
+            runs.extend((end, index))
+    # Count the row index too. Ignore any bonus from dropping the opaque mask.
+    saved = raw_bytes - len(offsets) - len(runs)
+    if saved * 100 < raw_bytes * ROW_RLE_MIN_SAVINGS_PCT:
+        return sheet
+    mask = [] if all(byte == 255 for byte in sheet.mask_rows) else sheet.mask_rows
+    return replace(sheet, pixels=offsets + runs, mask_rows=mask, row_rle=True)
 
 
 def nearest_palette_index(rgb565: int, palette: List[int]) -> int:
@@ -380,7 +414,7 @@ def write_legacy_header(path: str, name: str, encoded: EncodedSheet) -> None:
 def write_asset_header(path: str, name: str, encoded: EncodedSheet) -> None:
     guard = f"_{name.upper()}_H_"
     pixel_type = "uint16_t" if encoded.bpp == 16 else "uint8_t"
-    bpp_enum = f"SPRITE_BPP_{encoded.bpp}"
+    bpp_enum = "SPRITE_RLE_8" if encoded.row_rle else f"SPRITE_BPP_{encoded.bpp}"
 
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(f"#ifndef {guard}\n#define {guard}\n#include <Arduino.h>\n")
@@ -407,9 +441,10 @@ def write_asset_header(path: str, name: str, encoded: EncodedSheet) -> None:
             handle.write(format_u8_array(encoded.pixels))
         handle.write("\n};\n\n")
 
-        handle.write(f"static const uint8_t {name}Mask[{len(encoded.mask_rows)}] PROGMEM = {{\n")
-        handle.write(format_u8_array(encoded.mask_rows))
-        handle.write("\n};\n\n")
+        if encoded.mask_rows:
+            handle.write(f"static const uint8_t {name}Mask[{len(encoded.mask_rows)}] PROGMEM = {{\n")
+            handle.write(format_u8_array(encoded.mask_rows))
+            handle.write("\n};\n\n")
 
         handle.write(
             f"static const SpriteBitmapRegion {name}Bitmaps[{len(encoded.regions)}] PROGMEM = {{\n"
@@ -436,7 +471,7 @@ def write_asset_header(path: str, name: str, encoded: EncodedSheet) -> None:
         handle.write(f"  {name.upper()}_PALETTE_COUNT,\n")
         handle.write(f"  {palette_ref},\n")
         handle.write(f"  {name}Pixels,\n")
-        handle.write(f"  {name}Mask,\n")
+        handle.write(f"  {name}Mask,\n" if encoded.mask_rows else "  nullptr,\n")
         handle.write("};\n\n")
 
         handle.write(f"#define {name.upper()}_WIDTH {name.upper()}_SHEET_WIDTH\n")
@@ -461,7 +496,7 @@ def preview_stats(encoded: EncodedSheet) -> str:
     return (
         f"Sheet: {encoded.sheet_width}x{encoded.sheet_height}, "
         f"{encoded.bpp}-bit, palette={len(encoded.palette)} colors\n"
-        f"  pixels: {pixel_bytes} B\n"
+        f"  pixels{' (row RLE)' if encoded.row_rle else ''}: {pixel_bytes} B\n"
         f"  palette: {palette_bytes} B\n"
         f"  mask: {mask_bytes} B\n"
         f"  vs RGB565 baseline ({rgb565_bytes} B pixels): "

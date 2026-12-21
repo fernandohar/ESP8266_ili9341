@@ -18,6 +18,9 @@ from sprite_encoding import (  # noqa: E402
     compose_sheet,
     encode_sheet,
     preview_stats,
+    compress_rows,
+    ROW_RLE_MIN_BYTES,
+    ROW_RLE_MIN_SAVINGS_PCT,
     write_asset_header,
     write_legacy_header,
 )
@@ -92,7 +95,12 @@ def main() -> None:
         "--preview-out",
         help="Write a PNG preview of the composed sheet",
     )
+    parser.add_argument("--row-rle", action="store_true",
+                        help=f"Single 8-bit background, at least {ROW_RLE_MIN_BYTES // 1024} KiB "
+                             f"of pixels and {ROW_RLE_MIN_SAVINGS_PCT}%% savings required")
     args = parser.parse_args()
+    if args.row_rle and args.bpp != 8:
+        parser.error("--row-rle requires --bpp 8")
 
     if args.legacy and args.bpp != 16:
         parser.error("--legacy requires --bpp 16")
@@ -112,6 +120,9 @@ def main() -> None:
         quantize=args.quantize,
         max_colors=args.max_colors,
     )
+
+    if args.row_rle:
+        encoded = compress_rows(encoded)
 
     output_path = args.output
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
