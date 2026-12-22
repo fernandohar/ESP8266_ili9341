@@ -10,6 +10,7 @@
 #include "PendingMeal.h"
 #include "PetSave.h"
 #include "PetSim.h"
+#include "ClockFont.h"
 #include "PetClock.h"
 #include "ml/MLGameHooks.h"
 #include "ml/CareActionPredictor.h"
@@ -158,18 +159,16 @@ extern bool previewWhitePet;
 // How long a speech bubble (love note, greeting) stays up.
 #define PET_SPEECH_HOLD_MS 3500
 
-// Big "bubble" clock across the top of the room: outlined chunky digits
-// composited straight onto the forest, with the date on a small line above.
-// No sprite reaches this band (leaves start at y 75, a carried Totoro stops at
-// PET_DRAG_MIN_Y), so renderScene() never paints over the digits.
+// Big "bubble" clock across the top of the room: smooth outlined digits
+// (ClockFont.h) blended straight onto the forest, with the date on a small
+// line above. No sprite reaches this band (leaves start at y 75, a carried
+// Totoro stops at PET_DRAG_MIN_Y), so renderScene() never paints over it.
 #define PET_CLOCK_BAND_H 74
-// Date outline + shadow end at row 20 and the time outline starts at row 26,
-// leaving a clear gap between the two lines.
+// Rows where the digit tops sit. The date's shadow ends at row 20 (22 under a
+// descender) and the time's outline starts at row 25, leaving a clear gap.
 #define PET_CLOCK_DATE_TOP 3
-#define PET_CLOCK_DATE_H 13
-#define PET_CLOCK_TIME_TOP 29
-#define PET_CLOCK_TIME_H 41
-#define PET_CLOCK_MAX_W 216
+#define PET_CLOCK_TIME_TOP 28
+#define PET_CLOCK_SHADOW_DY 2
 // Toasts and the sick banner sit just below the clock rather than over it.
 #define PET_BANNER_Y (PET_CLOCK_BAND_H + 4)
 
@@ -2511,112 +2510,67 @@ class Scene_PetTotoro : public GameScene {
       snprintf(dateText + len, sizeof(dateText) - len, "  %s", t.hour < 12 ? "AM" : "PM");
 #endif
 
-      static uint8_t grid[PET_CLOCK_BAND_H][SCREENWIDTH];
-      memset(grid, 0, sizeof(grid));
-      stampBubbleText(grid, dateText, 2, PET_CLOCK_DATE_TOP, PET_CLOCK_DATE_H, 1.0f, 2);
-      stampBubbleText(grid, timeText, 4, PET_CLOCK_TIME_TOP, PET_CLOCK_TIME_H, 1.4f, 3);
+      // Per pixel: outline coverage in the high nibble, fill in the low one.
+      static uint8_t cover[PET_CLOCK_BAND_H][SCREENWIDTH];
+      memset(cover, 0, sizeof(cover));
+      stampClockText(cover, clockDateFont, dateText, PET_CLOCK_DATE_TOP);
+      stampClockText(cover, clockTimeFont, timeText, PET_CLOCK_TIME_TOP);
 
-      // Fill, outline, and a soft drop shadow, like the toy's screen digits.
-      const uint16_t colors[4] = {0, rgb565(112, 88, 184), rgb565(250, 248, 255),
-                                  rgb565(58, 70, 60)};
+      const uint16_t outlineColor = rgb565(112, 88, 184);
+      const uint16_t fillColor = rgb565(250, 248, 255);
+      const uint16_t shadowColor = rgb565(58, 70, 60);
       uint16_t *line = renderbuf[0];
       _tft->startWrite();
       _tft->setAddrWindow(0, 0, SCREENWIDTH, PET_CLOCK_BAND_H);
       for (int y = 0; y < PET_CLOCK_BAND_H; ++y) {
         drawBg2Buffer(0, y, SCREENWIDTH, line);
         for (int x = 0; x < SCREENWIDTH; ++x) {
-          if (grid[y][x]) {
-            line[x] = colors[grid[y][x]];
+          uint8_t here = cover[y][x];
+          uint8_t shadow = y >= PET_CLOCK_SHADOW_DY ? cover[y - PET_CLOCK_SHADOW_DY][x] >> 4 : 0;
+          if (!here && !shadow) {
+            continue;
           }
+          uint16_t c = line[x];
+          if (shadow) c = _tft->alphaBlend(shadow * 17, shadowColor, c);
+          if (here >> 4) c = _tft->alphaBlend((here >> 4) * 17, outlineColor, c);
+          if (here & 15) c = _tft->alphaBlend((here & 15) * 17, fillColor, c);
+          line[x] = c;
         }
         _tft->pushPixels(line, SCREENWIDTH);
       }
       _tft->endWrite();
     }
 
-    // Renders text in a TFT font, crops it to its ink, scales it to inkH rows
-    // and `stretch` times as wide (capped to PET_CLOCK_MAX_W) into the clock
-    // grid centred on the screen, then grows an outline and a shadow around it. Grid values:
-    // 0 forest, 1 outline, 2 fill, 3 shadow.
-    void stampBubbleText(uint8_t (*grid)[SCREENWIDTH], const char *text, uint8_t font,
-                         int16_t top, int16_t inkH, float stretch, int16_t outline) {
-      int16_t w = _tft->textWidth(text, font);
-      int16_t h = _tft->fontHeight(font);
-      TFT_eSprite glyphs(_tft);
-      glyphs.setColorDepth(8);
-      if (glyphs.createSprite(w, h) == NULL) {
-        return;
+    // Lays text out centred on the screen with its digit tops on row `top`,
+    // merging each glyph's coverage into `cover` (neighbouring outlines overlap).
+    void stampClockText(uint8_t (*cover)[SCREENWIDTH], const ClockFont &font, const char *text,
+                        int16_t top) {
+      int16_t width = 0;
+      for (const char *p = text; *p; ++p) {
+        const char *slot = strchr(font.chars, *p);
+        if (slot) width += pgm_read_byte(&font.glyphs[slot - font.chars].advance);
       }
-      glyphs.fillSprite(TFT_BLACK);
-      glyphs.setTextColor(TFT_WHITE);
-      glyphs.drawString(text, 0, 0, font);
-
-      int16_t minX = w, maxX = -1, minY = h, maxY = -1;
-      for (int16_t y = 0; y < h; ++y) {
-        for (int16_t x = 0; x < w; ++x) {
-          if (glyphs.readPixelValue(x, y)) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
+      int16_t penX = (SCREENWIDTH - width) / 2;
+      for (const char *p = text; *p; ++p) {
+        const char *slot = strchr(font.chars, *p);
+        if (!slot) continue;
+        ClockGlyph g;
+        memcpy_P(&g, &font.glyphs[slot - font.chars], sizeof(g));
+        const uint8_t *bits = font.bits + g.offset;
+        for (int16_t gy = 0; gy < g.h; ++gy) {
+          int16_t y = top + g.y + gy;
+          if (y < 0 || y >= PET_CLOCK_BAND_H) continue;
+          for (int16_t gx = 0; gx < g.w; ++gx) {
+            int16_t x = penX + g.x + gx;
+            if (x < 0 || x >= SCREENWIDTH) continue;
+            uint8_t v = pgm_read_byte(bits + gy * g.w + gx);
+            uint8_t cur = cover[y][x];
+            uint8_t o = max(v >> 4, cur >> 4);
+            uint8_t f = max(v & 15, cur & 15);
+            cover[y][x] = (o << 4) | f;
           }
         }
-      }
-      if (maxX < 0) {
-        glyphs.deleteSprite();
-        return;
-      }
-      int16_t srcW = maxX - minX + 1;
-      int16_t srcH = maxY - minY + 1;
-      float sy = (float)inkH / srcH;
-      float sx = sy * stretch;
-      if (srcW * sx > PET_CLOCK_MAX_W) {
-        sx = (float)PET_CLOCK_MAX_W / srcW;
-      }
-      int16_t outW = (int16_t)(srcW * sx);
-      int16_t left = (SCREENWIDTH - outW) / 2;
-      for (int16_t oy = 0; oy < inkH; ++oy) {
-        int16_t gy = top + oy;
-        if (gy < 0 || gy >= PET_CLOCK_BAND_H) continue;
-        int16_t srcY = minY + (int16_t)(oy / sy);
-        for (int16_t ox = 0; ox < outW; ++ox) {
-          if (glyphs.readPixelValue(minX + (int16_t)(ox / sx), srcY)) {
-            grid[gy][left + ox] = 2;
-          }
-        }
-      }
-      glyphs.deleteSprite();
-
-      int16_t y0 = top - outline < 0 ? 0 : top - outline;
-      int16_t y1 = top + inkH + outline >= PET_CLOCK_BAND_H ? PET_CLOCK_BAND_H - 1 : top + inkH + outline;
-      int16_t x0 = left - outline < 0 ? 0 : left - outline;
-      int16_t x1 = left + outW + outline >= SCREENWIDTH ? SCREENWIDTH - 1 : left + outW + outline;
-      for (int16_t y = y0; y <= y1; ++y) {
-        for (int16_t x = x0; x <= x1; ++x) {
-          if (grid[y][x]) continue;
-          bool near = false;
-          for (int16_t dy = -outline; dy <= outline && !near; ++dy) {
-            for (int16_t dx = -outline; dx <= outline; ++dx) {
-              int16_t ny = y + dy, nx = x + dx;
-              if (dx * dx + dy * dy > outline * outline + 1 || ny < 0 ||
-                  ny >= PET_CLOCK_BAND_H || nx < 0 || nx >= SCREENWIDTH) {
-                continue;
-              }
-              if (grid[ny][nx] == 2) {
-                near = true;
-                break;
-              }
-            }
-          }
-          if (near) grid[y][x] = 1;
-        }
-      }
-      for (int16_t y = y1; y >= y0; --y) {
-        for (int16_t x = x0; x <= x1; ++x) {
-          if (grid[y][x] == 1 && y + 2 < PET_CLOCK_BAND_H && grid[y + 2][x] == 0) {
-            grid[y + 2][x] = 3;
-          }
-        }
+        penX += g.advance;
       }
     }
 
