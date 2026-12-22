@@ -2501,10 +2501,12 @@ class Scene_PetTotoro : public GameScene {
                civilWeekdayShort(civilWeekday(PetClock::nowEpoch())), civilMonthShort(t.month),
                t.day);
 
-      uint16_t fill = rgb565(24, 44, 28);
-      _tft->fillRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 8, fill);
-      _tft->drawRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 8,
-                          rgb565(120, 170, 110));
+      // Same soft palette as the setup screen.
+      uint16_t edge = rgb565(176, 160, 226);
+      _tft->fillRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 14, TFT_WHITE);
+      _tft->drawRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 14, edge);
+      _tft->drawRoundRect(PET_CLOCK_X + 1, PET_CLOCK_Y + 1, PET_CLOCK_W - 2, PET_CLOCK_H - 2, 13,
+                          edge);
 
       int16_t cx = PET_CLOCK_X + PET_CLOCK_W / 2;
       int16_t timeW = _tft->textWidth(timeText, 4);
@@ -2518,13 +2520,13 @@ class Scene_PetTotoro : public GameScene {
       // Transparent text: the pill was just filled, and the two lines' glyph
       // cells overlap by a couple of rows.
       _tft->setTextDatum(ML_DATUM);
-      _tft->setTextColor(rgb565(245, 238, 210));
+      _tft->setTextColor(rgb565(104, 84, 170));
       _tft->drawString(timeText, left, PET_CLOCK_Y + 16, 4);
 #if !PET_CLOCK_24H
       _tft->drawString(ampm, left + timeW + 3, PET_CLOCK_Y + 20, 2);
 #endif
       _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(rgb565(190, 214, 170));
+      _tft->setTextColor(rgb565(176, 84, 116));
       _tft->drawString(dateText, cx, PET_CLOCK_Y + 35, 2);
       _tft->setTextDatum(TL_DATUM);
     }
