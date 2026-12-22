@@ -30,9 +30,7 @@
 #include "home_menu.h"
 #include "PlayCarousel.h"
 #include "home_sequences.h"
-extern bool previewWhitePet;
-#include "sprite_growth_blue.h"
-#include "sprite_growth_grey.h"
+#include "PetLook.h"
 #include "sprite_soot.h"
 #include "sprite_grocery_food.h"
 
@@ -703,26 +701,9 @@ class Scene_PetTotoro : public GameScene {
 
     // All three sheets share the same pose and expression order.
     void setupStagePet() {
-      switch (previewWhitePet ? int(PET_STAGE_BABY) : PetTotoroState::stage()) {
-        case PET_STAGE_ADULT:
-          setupPet(pets[0], &sprite_growth_grey, SPRITE_GROWTH_GREY_SHEET_WIDTH,
-                   SPRITE_GROWTH_GREY_SHEET_HEIGHT, sprite_growth_greyRegions);
-          setupFace(pets[0], sprite_growth_greyEyeBase, sprite_growth_greyEyeOffsetX,
-                    sprite_growth_greyEyeOffsetY, SPRITE_GROWTH_GREY_BODY_REGION_COUNT);
-          break;
-        case PET_STAGE_YOUTH:
-          setupPet(pets[0], &sprite_growth_blue, SPRITE_GROWTH_BLUE_SHEET_WIDTH,
-                   SPRITE_GROWTH_BLUE_SHEET_HEIGHT, sprite_growth_blueRegions);
-          setupFace(pets[0], sprite_growth_blueEyeBase, sprite_growth_blueEyeOffsetX,
-                    sprite_growth_blueEyeOffsetY, SPRITE_GROWTH_BLUE_BODY_REGION_COUNT);
-          break;
-        case PET_STAGE_BABY:
-          setupPet(pets[0], &white_home, WHITE_HOME_SHEET_WIDTH,
-                   WHITE_HOME_SHEET_HEIGHT, white_homeRegions);
-          setupFace(pets[0], white_homeEyeBase, white_homeEyeOffsetX,
-                    white_homeEyeOffsetY, WHITE_HOME_BODY_REGION_COUNT);
-          break;
-      }
+      PetLook look = currentPetLook();
+      setupPet(pets[0], look.asset, look.sheetW, look.sheetH, look.regions);
+      setupFace(pets[0], look.eyeBase, look.eyeOffsetX, look.eyeOffsetY, look.bodyRegionCount);
     }
 
     // Fields every stage shares; the caller still has to attach the avatar.
@@ -795,16 +776,6 @@ class Scene_PetTotoro : public GameScene {
       updateFace(p);
     }
 
-    // Happiness picks the expression. Bands are lower-inclusive, and the
-    // returned index counts the strips left to right in the pose worksheets.
-    static uint8_t eyeVariantForHappiness(int happiness) {
-      if (happiness >= 80) return 1;  // eye 2: happiest
-      if (happiness >= 60) return 4;  // eye 5: excited
-      if (happiness >= 40) return 2;  // eye 3: content
-      if (happiness >= 20) return 0;  // eye 1: normal
-      return 3;                       // eye 4: sad
-    }
-
     // Re-point the face at the mood's strip and at the current pose's eye
     // socket. Cheap to call every tick: it bails out unless something moved.
     void updateFace(Pet &p) {
@@ -814,7 +785,7 @@ class Scene_PetTotoro : public GameScene {
       if (p.faceRegion >= p.bodyRegionCount) {
         return;
       }
-      uint8_t variant = eyeVariantForHappiness(PetTotoroState::stats().happiness);
+      uint8_t variant = petEyeVariantForHappiness(PetTotoroState::stats().happiness);
       // Side-on poses show a single eye, so the strip to use is per pose too.
       // Use the closed-eye face during naps regardless of happiness.
       if (p.pose == TOTORO_POSE_SLEEP) {
