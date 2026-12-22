@@ -24,30 +24,42 @@ struct ForestRun {
     total = hard ? 30 : 15;
     lives = 3;
     nuts = last = 0;
-    // Each pair crosses from one outer limb to the other. Some pairs have
-    // a centre branch. A stump always blocks the edge away from the next limb.
+    // Hard routes use four-branch groups. Approach the stump from the
+    // blocked end, cross it, then double back along the branch underneath.
     int side = seed & 1 ? 98 : 14;
     for (int i = 0; i < total; ++i) {
       seed = seed * 1664525u + 1013904223u;
       bool middle = i && path[i-1].x != 56 && (seed >> 30) == 0;
-      path[i] = {middle ? 56 : side, Wood, false, false, i % 3 == 2};
-      if (!middle) side = 112 - side;
-    }
-    path[total] = {0, Floor, false, false, false};
-    if (hard) {
-      for (int i = 1; i < total; ++i) {
-        Branch &b = path[i];
-        b.kind = i % 4 == 1 ? Moss : i % 4 == 2 ? Cracked : i % 4 == 3 ? Stump : Wood;
-        b.blockRight = path[i+1].x < b.x;
+      Branch &b = path[i];
+      b = {side, Wood, false, false, i % 3 == 2};
+      if (!hard || i == 0) {
+        if (middle) b.x = 56;
+        else side = 112 - side;
+      } else if (i % 4 == 1) {
+        b.kind = Moss;
+        if (middle) b.x = 56;
+        else side = 112 - side;
+      } else if (i % 4 == 2) {
+        b.kind = Cracked;
+        side = 112 - side;
+      } else if (i % 4 == 3) {
+        b.kind = Stump;
+        b.blockRight = side == 14;
+      } else {
+        // Extend past the open end so dropping straight down is safe.
+        b.x = side == 14 ? 4 : 108;
+        side = 112 - side;
       }
     }
+    path[total] = {0, Floor, false, false, false};
     respawn();
   }
 
   void respawn() {
     standing = last;
     feet = last * gap;
-    camera = feet - 126;
+    // Keep the next landing (206 + 76) fully visible, even on a retry.
+    camera = feet - 206;
     position = x = path[last].x + width / 2;
     vx = vy = age = ticks = 0;
     path[last].broken = false;
@@ -58,8 +70,11 @@ struct ForestRun {
     camera += hard ? 2 + (ticks % 3 < last / 10) : 2;
     bool sliding = standing >= 0 && path[standing].kind == Moss;
     if (sliding) {
-      if (dir) vx += dir * 1.25f;
-      else vx *= 0.88f;
+      // At full speed braking takes nine ticks. Releasing coasts farther.
+      if (dir) vx += dir * (vx * dir < 0 ? 0.7f : 1.25f);
+      else if (vx > 0.4f) vx -= 0.4f;
+      else if (vx < -0.4f) vx += 0.4f;
+      else vx = 0;
       if (vx > 6) vx = 6;
       if (vx < -6) vx = -6;
     } else vx = dir * 5;

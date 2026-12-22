@@ -35,9 +35,11 @@ launches seven mini-games plus a Settings screen with touch calibration.
 **Forest Descent** — Pick Easy or Hard with Left/Right and Home, or tap a mode.
 Hold Left/Right or touch either half of the screen to run. Walk off a branch to
 drop, then steer in the air. Stay between the top bar and the bottom edge.
-You have three lives and restart on your last landing. Hard adds slippery moss,
-stumps blocking one end and cracked wood that shakes after 0.6 s and breaks after
-1.2 s of standing. Escape for 10 coins on Easy or 20 on Hard, plus two per acorn.
+You have three lives and restart on your last landing. Mei starts lower on screen
+so you have 3.6 seconds before reaching the top at the initial scroll speed.
+On Hard, brake early on moss. At full speed, reversing takes about 0.45 seconds.
+Stumps force you across the branch and back along the one below. Cracked wood
+shakes after 0.6 s and breaks after 1.2 s of standing. Escape for 10 coins on Easy or 20 on Hard, plus two per acorn.
 Tap after a round to replay or press Home to exit.
 
 **Cat Bus Cross controls** — Select with Left/Right and Home, or tap a difficulty. At READY press Home or tap to start. Press Home or tap the upper half to hop through a green arrow. Hold Left or Right, or touch the corresponding side of the lower half, to move along a road. A blocked hop costs no life. After a round, tap to change difficulty or press Home to exit.
