@@ -2,6 +2,7 @@
 #define _SCENE_CONNECTFOUR_H_
 
 #include <Arduino.h>
+#include "image_pet_forest.h"
 #include "GameScene.h"
 #include "GameSceneIds.h"
 #include "GameResult.h"
@@ -10,22 +11,17 @@
 #include "ml/MLGameHooks.h"
 
 // Four in a Row on the classic 7x6 grid: tap a column, a piece drops down it, and
-// four in a line wins. The pieces are a white Totoro and a soot sprite, and the
-// board is the lime green of the Ghibli set - all drawn with primitives, so like
-// Scene_Klotski the whole game costs nothing in flash for art.
-//
+// four in a line wins. Keep the original player IDs for the solver and saves.
+// Player one uses red discs, and player two (or CPU) uses yellow discs.
+
 // Rendering is paint-on-change (see AGENTS.md): render() is a no-op and every
 // repaint is a single cell, driven from update(). Pieces are inset inside their
 // cell, so repainting one cell can never clip its neighbour.
 //
-// Difficulty is search depth and nothing else. An early version borrowed
-// Tic-Tac-Toe's trick of randomly ignoring its own rules, and it does not
-// transfer: Four in a Row punishes a single slip much harder than Tic-Tac-Toe,
-// where a blunder usually only costs the draw. Measured over 60 games against a
-// steady reference player, one blunder in five dropped the CPU from 25 wins to 7,
-// and one in three to a single win - the difference between a thoughtful opponent
-// and a broken one. So the CPU here never blunders on purpose; the easy setting
-// simply cannot see very far. See tools/check_connect4.py.
+// Only the CPU's final choice can slip. Search and simulated replies stay
+// deterministic so the scores still describe the strength of each move.
+#define CONNECT4_MISTAKE_PCT_EASY 15
+#define CONNECT4_MISTAKE_PCT_HARD 4
 
 #define CONNECT4_COLS 7
 #define CONNECT4_ROWS 6
@@ -41,7 +37,6 @@
 #define CONNECT4_BOARD_H (CONNECT4_ROWS * CONNECT4_CELL)
 #define CONNECT4_BOARD_X ((SCREENWIDTH - CONNECT4_BOARD_W) / 2)
 #define CONNECT4_BOARD_Y 62
-#define CONNECT4_PIECE_R 13
 #define CONNECT4_HOLE_R 14
 
 // A column is tappable a little above and below the board itself, so aiming at
@@ -49,10 +44,6 @@
 // pad stops below the turn banner and above the status pill.
 #define CONNECT4_TAP_PAD 12
 
-#define CONNECT4_TURN_CY 32
-#define CONNECT4_TURN_H 30
-#define CONNECT4_STATUS_CY 282
-#define CONNECT4_STATUS_H 26
 #define CONNECT4_RESULT_Y 266
 #define CONNECT4_RESULT_H 44
 
@@ -65,9 +56,7 @@
 
 // Search depth per setting, in plies. Both are even on purpose: this evaluation
 // is taken after the side to move has played, so an odd depth scores every leaf
-// straight after the CPU's own move and reads as optimistic. Depth 2 still always
-// takes a win and blocks an immediate one - it just sees nothing beyond that -
-// while depth 6 beat that depth-2 opponent 19-1 over 20 games.
+// straight after the CPU's own move and reads as optimistic.
 #define CONNECT4_DEPTH_EASY 2
 #define CONNECT4_DEPTH_HARD 6
 
@@ -89,6 +78,7 @@ static const int CONNECT4_WINDOW_WEIGHT[4] = { 0, 1, 8, 40 };
 
 enum ConnectFourState {
   C4_STATE_MODE_SELECT,
+  C4_STATE_DIFFICULTY_SELECT,
   C4_STATE_PLAYING,
   C4_STATE_WIN,
   C4_STATE_DRAW
@@ -112,7 +102,7 @@ class Scene_ConnectFour : public GameScene {
 
       bool touchDown = isTouching && !wasTouching && now > suppressTouchUntilMs;
 
-      if (state == C4_STATE_MODE_SELECT) {
+      if (state == C4_STATE_MODE_SELECT || state == C4_STATE_DIFFICULTY_SELECT) {
         if (touchDown) {
           handleModeSelectTouch();
         }
@@ -167,7 +157,7 @@ class Scene_ConnectFour : public GameScene {
       numPlayers = 1;
       aiDepth = CONNECT4_DEPTH_EASY;
       state = C4_STATE_MODE_SELECT;
-      setBackgroundColor(colorBg());
+      setBackgroundAsset(&pet_forest);
       drawModeSelect();
     }
 
@@ -209,19 +199,10 @@ class Scene_ConnectFour : public GameScene {
     unsigned long gameStartMs = 0;
     int moveCount = 0;
 
-    uint16_t colorBg() const { return rgb565(38, 46, 30); }
-    uint16_t colorBoard() const { return rgb565(150, 200, 62); }
-    uint16_t colorBoardRim() const { return rgb565(96, 140, 36); }
-    uint16_t colorHole() const { return rgb565(86, 126, 34); }
-    uint16_t colorCream() const { return rgb565(244, 240, 226); }
-    uint16_t colorTotoroLine() const { return rgb565(90, 96, 88); }
-    uint16_t colorSoot() const { return rgb565(32, 30, 34); }
-    uint16_t colorSootFuzz() const { return rgb565(58, 54, 60); }
-    uint16_t colorEye() const { return rgb565(250, 250, 248); }
-    uint16_t colorPupil() const { return rgb565(26, 24, 26); }
-    uint16_t colorPanel() const { return rgb565(28, 40, 24); }
-    uint16_t colorPanelLight() const { return rgb565(58, 82, 40); }
-    uint16_t colorGold() const { return rgb565(255, 216, 74); }
+    // RGB565 palette shared by the board and signs.
+    static constexpr uint16_t ink = 0x2926, recess = 0x420a, pine = 0x19e7;
+    static constexpr uint16_t bark = 0x7985, timber = 0xe508, grain = 0xc3e6;
+    static constexpr uint16_t honey = 0xfed0, cream = 0xffbd;
 
     static int16_t cellCX(int col) {
       return CONNECT4_BOARD_X + (int16_t)col * CONNECT4_CELL + CONNECT4_CELL / 2;
@@ -427,74 +408,114 @@ class Scene_ConnectFour : public GameScene {
           bestScore = value;
         }
       }
-      // Pick at random between equally good columns, so the CPU does not replay
-      // the same game every time.
-      int tied[CONNECT4_COLS];
-      int tiedCount = 0;
+      // On a slip, pick a strictly lower-scored legal move. This can miss a
+      // block or a win. If every move ties, use the normal tie-break instead.
+      const int chance = depth == CONNECT4_DEPTH_EASY ? CONNECT4_MISTAKE_PCT_EASY
+                                                       : CONNECT4_MISTAKE_PCT_HARD;
+      int best[CONNECT4_COLS], weaker[CONNECT4_COLS];
+      int bestCount = 0, weakerCount = 0;
       for (int col = 0; col < CONNECT4_COLS; col++) {
-        if (columnOpen(col) && scores[col] == bestScore) {
-          tied[tiedCount++] = col;
-        }
+        if (!columnOpen(col)) continue;
+        if (scores[col] == bestScore) best[bestCount++] = col;
+        else weaker[weakerCount++] = col;
       }
-      if (tiedCount == 0) {
-        return -1;
+      if (weakerCount && random(0, 100) < chance) {
+        return weaker[random(0, weakerCount)];
       }
-      return tied[random(0, tiedCount)];
+      return bestCount ? best[random(0, bestCount)] : -1;
     }
 
     // ---- Mode select ---------------------------------------------------
 
-    void drawModeSelect() {
-      _tft->fillScreen(colorBg());
+    // Bevels stay on the pixel grid. All coordinates below are display pixels.
+    void box(int x, int y, int w, int h, uint16_t c) {
+      _tft->fillRect(x, y, w, h, c);
+    }
+
+    void plank(int x, int y, int w, int h, uint16_t face) {
+      box(x + 2, y, w - 4, h, ink);
+      box(x, y + 2, w, h - 4, ink);
+      box(x + 1, y + 2, w - 2, h - 5, bark);
+      box(x + 2, y + 1, w - 4, h - 5, timber);
+      box(x + 3, y + 2, w - 6, 2, honey);
+      box(x + 4, y + 4, w - 8, h - 10, face);
+      for (int px : {x + 7, x + w - 10}) {
+        box(px, y + h/2 - 2, 3, 3, ink);
+        box(px, y + h/2 - 2, 2, 2, honey);
+      }
+    }
+
+    void label(const char *text, int y, uint16_t color, int size = 2, int centerX = SCREENWIDTH / 2) {
       _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorCream(), colorBg());
-      _tft->drawString("FOUR IN A ROW", SCREENWIDTH / 2, 30, 4);
-      _tft->setTextColor(colorBoard(), colorBg());
-      _tft->drawString("Line up four to win", SCREENWIDTH / 2, 58, 2);
-
-      // Show what the two sides look like, on a scrap of the green board.
-      int16_t stripY = 76;
-      _tft->fillRoundRect(28, stripY, SCREENWIDTH - 56, 40, 8, colorBoard());
-      drawTotoroPiece(96, stripY + 20);
-      drawSootPiece(144, stripY + 20);
-
-      drawModeButton(CONNECT4_BTN1_Y, "1 PLAYER", "vs Soot - easy");
-      drawModeButton(CONNECT4_BTN2_Y, "1 PLAYER", "vs Soot - hard");
-      drawModeButton(CONNECT4_BTN3_Y, "2 PLAYERS", "hot seat");
+      _tft->setTextSize(size);
+      _tft->setTextColor(color);
+      _tft->drawString(text, centerX, y, 1);
+      _tft->setTextSize(1);
       _tft->setTextDatum(TL_DATUM);
     }
 
-    void drawModeButton(int16_t y, const char *title, const char *subtitle) {
-      _tft->fillRoundRect(CONNECT4_BTN_X, y, CONNECT4_BTN_W, CONNECT4_BTN_H, 10,
-                          colorPanelLight());
-      _tft->drawRoundRect(CONNECT4_BTN_X, y, CONNECT4_BTN_W, CONNECT4_BTN_H, 10,
-                          colorCream());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorCream(), colorPanelLight());
-      _tft->drawString(title, SCREENWIDTH / 2, y + 16, 4);
-      _tft->drawString(subtitle, SCREENWIDTH / 2, y + 35, 2);
+    // Shared for the player indicator, mode screen, and falling discs.
+    void disc(int x, int y, int player) {
+      bool red = player == CONNECT4_TOTORO;
+      _tft->fillCircle(x, y, 12, ink);
+      _tft->fillCircle(x, y, 11, red ? 0x9008 : 0xc303);
+      _tft->fillCircle(x, y - 1, 10, red ? 0xe987 : 0xfd44);
+      _tft->fillCircle(x, y - 2, 9, red ? 0xfb0a : 0xfec4);
+      uint16_t light = red ? 0xfd0e : 0xff94;
+      box(x - 5, y - 9, 9, 2, light);
+      box(x - 7, y - 7, 3, 3, cream);
+      box(x - 4, y - 8, 3, 1, cream);
+      box(x + 6, y + 2, 2, 3, light);
+      box(x + 4, y + 5, 2, 1, light);
+    }
+
+    void drawModeSelect() {
+      renderFullScreen();
+      plank(16, 16, 208, 60, pine);
+      const bool difficulty = state == C4_STATE_DIFFICULTY_SELECT;
+      label(difficulty ? "DIFFICULTY" : "FOUR IN A ROW", 38, cream);
+      label(difficulty ? "1 PLAYER" : "LINE UP FOUR TO WIN", 58, honey, 1);
+      plank(67, 84, 106, 38, timber);
+      disc(96, 102, CONNECT4_TOTORO);
+      disc(144, 102, CONNECT4_SOOT);
+      if (difficulty) {
+        drawModeButton(CONNECT4_BTN1_Y, "EASY");
+        drawModeButton(CONNECT4_BTN2_Y, "HARD");
+        drawModeButton(CONNECT4_BTN3_Y, "BACK");
+      } else {
+        drawModeButton(CONNECT4_BTN1_Y, "1 PLAYER", "VS COMPUTER");
+        drawModeButton(CONNECT4_BTN2_Y, "2 PLAYERS", "PASS AND PLAY");
+      }
+    }
+
+    void drawModeButton(int16_t y, const char *title, const char *subtitle = nullptr) {
+      plank(CONNECT4_BTN_X, y, CONNECT4_BTN_W, CONNECT4_BTN_H, pine);
+      label(title, y + (subtitle ? 17 : CONNECT4_BTN_H / 2), cream);
+      if (subtitle) label(subtitle, y + 33, honey, 1);
     }
 
     void handleModeSelectTouch() {
-      uint16_t x = 0;
-      uint16_t y = 0;
-      if (!getTouchPoint(_tft, &x, &y)) {
-        return;
-      }
-      if (x < CONNECT4_BTN_X || x > CONNECT4_BTN_X + CONNECT4_BTN_W) {
-        return;
-      }
-      if (y >= CONNECT4_BTN1_Y && y <= CONNECT4_BTN1_Y + CONNECT4_BTN_H) {
+      uint16_t x = 0, y = 0;
+      if (!getTouchPoint(_tft, &x, &y) ||
+          x < CONNECT4_BTN_X || x >= CONNECT4_BTN_X + CONNECT4_BTN_W) return;
+
+      const bool first = y >= CONNECT4_BTN1_Y && y < CONNECT4_BTN1_Y + CONNECT4_BTN_H;
+      const bool second = y >= CONNECT4_BTN2_Y && y < CONNECT4_BTN2_Y + CONNECT4_BTN_H;
+      if (state == C4_STATE_MODE_SELECT) {
+        if (first) {
+          state = C4_STATE_DIFFICULTY_SELECT;
+          drawModeSelect();
+        } else if (second) {
+          numPlayers = 2;
+          startGame();
+        }
+      } else if (first || second) {
         numPlayers = 1;
-        aiDepth = CONNECT4_DEPTH_EASY;
+        aiDepth = first ? CONNECT4_DEPTH_EASY : CONNECT4_DEPTH_HARD;
         startGame();
-      } else if (y >= CONNECT4_BTN2_Y && y <= CONNECT4_BTN2_Y + CONNECT4_BTN_H) {
-        numPlayers = 1;
-        aiDepth = CONNECT4_DEPTH_HARD;
-        startGame();
-      } else if (y >= CONNECT4_BTN3_Y && y <= CONNECT4_BTN3_Y + CONNECT4_BTN_H) {
-        numPlayers = 2;
-        startGame();
+      } else if (y >= CONNECT4_BTN3_Y && y < CONNECT4_BTN3_Y + CONNECT4_BTN_H) {
+        state = C4_STATE_MODE_SELECT;
+        drawModeSelect();
       }
     }
 
@@ -517,10 +538,10 @@ class Scene_ConnectFour : public GameScene {
       state = C4_STATE_PLAYING;
       gameStartMs = millis();
 
-      _tft->fillScreen(colorBg());
+      renderFullScreen();
       drawBoard();
       drawTurnBanner();
-      drawStatusPill("Tap a column to drop");
+      drawStatusPill("TAP A COLUMN");
       addSound(NOTE_C5, noteDurationMs(16, 800));
     }
 
@@ -619,136 +640,70 @@ class Scene_ConnectFour : public GameScene {
     // ---- Drawing -------------------------------------------------------
 
     void drawBoard() {
-      _tft->fillRoundRect(CONNECT4_BOARD_X - 5, CONNECT4_BOARD_Y - 5,
-                          CONNECT4_BOARD_W + 10, CONNECT4_BOARD_H + 10, 12,
-                          colorBoardRim());
-      _tft->fillRoundRect(CONNECT4_BOARD_X, CONNECT4_BOARD_Y,
-                          CONNECT4_BOARD_W, CONNECT4_BOARD_H, 8, colorBoard());
+      box(3, 56, 234, 204, ink);
+      box(4, 57, 232, 202, bark);
+      box(5, 58, 230, 199, timber);
+      box(6, 59, 228, 2, honey);
+      box(5, 61, 1, 192, honey);
       for (int row = 0; row < CONNECT4_ROWS; row++) {
-        for (int col = 0; col < CONNECT4_COLS; col++) {
-          drawCell(col, row);
-        }
+        for (int col = 0; col < CONNECT4_COLS; col++) drawCell(col, row);
       }
+      plank(0, 254, SCREENWIDTH, 12, timber);
     }
 
     void drawEmptyCell(int col, int row) {
-      _tft->fillRect(CONNECT4_BOARD_X + col * CONNECT4_CELL,
-                     CONNECT4_BOARD_Y + row * CONNECT4_CELL,
-                     CONNECT4_CELL, CONNECT4_CELL, colorBoard());
-      _tft->fillCircle(cellCX(col), cellCY(row), CONNECT4_HOLE_R, colorHole());
+      const int x = cellCX(col), y = cellCY(row);
+      box(x - 16, y - 16, 32, 32, timber);
+      box(x - 16, y - 16, 32, 1, honey);
+      box(x - 16, y + 15, 32, 1, bark);
+      box(x - 16, y - 13, 5 + (col * 3 + row) % 6, 1, grain);
+      box(x + 9, y + 12, 7, 1, grain);
+      box(x - 14, y + 13, 6, 1, honey);
+      _tft->fillCircle(x, y, CONNECT4_HOLE_R, honey);
+      _tft->fillCircle(x, y - 1, CONNECT4_HOLE_R, bark);
+      _tft->fillCircle(x, y, 13, ink);
+      _tft->fillCircle(x, y + 2, 11, recess);
     }
 
     void drawCell(int col, int row) {
-      int8_t who = cells[row * CONNECT4_COLS + col];
-      if (who == CONNECT4_EMPTY) {
-        drawEmptyCell(col, row);
-        return;
-      }
-      drawPieceAt(col, row, who, col == lastCol && row == lastRow);
+      drawPieceAt(col, row, cells[row * CONNECT4_COLS + col],
+                  col == lastCol && row == lastRow);
     }
 
     void drawPieceAt(int col, int row, int8_t who, bool marked) {
       drawEmptyCell(col, row);
-      int16_t cx = cellCX(col);
-      int16_t cy = cellCY(row);
-      if (who == CONNECT4_TOTORO) {
-        drawTotoroPiece(cx, cy);
-      } else {
-        drawSootPiece(cx, cy);
-      }
-      if (marked) {
-        // The set's little gold seat ring, doubling as "this was the last move".
-        _tft->drawCircle(cx, cy, CONNECT4_HOLE_R, colorGold());
-      }
+      if (who == CONNECT4_EMPTY) return;
+      const int x = cellCX(col), y = cellCY(row);
+      disc(x, y, who);
+      if (marked) _tft->drawCircle(x, y, CONNECT4_HOLE_R, cream);
     }
 
-    // Small white Totoro: round body, two upright ears, eyes and a little smile.
-    // At 26px across the chest chevrons have to go - tried as three ticks, they
-    // read as teeth - so the ears carry the silhouette and the smile the charm.
-    // The ear tips sit just outside the hole circle, which is how the figures in
-    // the real set stand proud of the board.
-    void drawTotoroPiece(int16_t cx, int16_t cy) {
-      _tft->fillTriangle(cx - 8, cy - 8, cx - 7, cy - 15, cx - 2, cy - 7, colorCream());
-      _tft->fillTriangle(cx + 8, cy - 8, cx + 7, cy - 15, cx + 2, cy - 7, colorCream());
-      _tft->fillCircle(cx, cy + 1, CONNECT4_PIECE_R - 1, colorCream());
-      _tft->drawCircle(cx, cy + 1, CONNECT4_PIECE_R - 1, colorTotoroLine());
-      _tft->fillCircle(cx - 4, cy - 2, 2, colorPupil());
-      _tft->fillCircle(cx + 4, cy - 2, 2, colorPupil());
-      _tft->drawLine(cx - 3, cy + 3, cx, cy + 5, colorTotoroLine());
-      _tft->drawLine(cx, cy + 5, cx + 3, cy + 3, colorTotoroLine());
-    }
-
-    // Soot sprite: black fuzzball with big eyes. The fuzz is eight short spokes,
-    // which at this size reads better than trying to draw a ragged outline.
-    void drawSootPiece(int16_t cx, int16_t cy) {
-      static const int8_t SPOKE[8][2] = {
-        { 10, 0 }, { 7, 7 }, { 0, 10 }, { -7, 7 },
-        { -10, 0 }, { -7, -7 }, { 0, -10 }, { 7, -7 }
-      };
-      for (int i = 0; i < 8; i++) {
-        int16_t x0 = cx + SPOKE[i][0];
-        int16_t y0 = cy + SPOKE[i][1];
-        int16_t x1 = cx + SPOKE[i][0] * 14 / 10;
-        int16_t y1 = cy + SPOKE[i][1] * 14 / 10;
-        _tft->drawLine(x0, y0, x1, y1, colorSootFuzz());
-      }
-      _tft->fillCircle(cx, cy, CONNECT4_PIECE_R - 2, colorSoot());
-      _tft->fillCircle(cx - 4, cy - 1, 3, colorEye());
-      _tft->fillCircle(cx + 4, cy - 1, 3, colorEye());
-      _tft->drawPixel(cx - 4, cy - 1, colorPupil());
-      _tft->drawPixel(cx + 4, cy - 1, colorPupil());
-    }
-
-    // ---- Banners -------------------------------------------------------
-
-    // Whose turn, with that side's piece drawn beside the words.
     void drawTurnBanner() {
-      int16_t y = CONNECT4_TURN_CY - CONNECT4_TURN_H / 2;
-      _tft->fillRoundRect(12, y, SCREENWIDTH - 24, CONNECT4_TURN_H, 8, colorPanel());
-      const char *text;
-      if (numPlayers == 1) {
-        text = (turn == CONNECT4_TOTORO) ? "Your turn" : "Soot is thinking...";
-      } else {
-        text = (turn == CONNECT4_TOTORO) ? "Totoro's turn" : "Soot's turn";
-      }
-      _tft->setTextDatum(ML_DATUM);
-      _tft->setTextColor(colorCream(), colorPanel());
-      _tft->drawString(text, 52, CONNECT4_TURN_CY, 2);
-      if (turn == CONNECT4_TOTORO) {
-        drawTotoroPiece(32, CONNECT4_TURN_CY);
-      } else {
-        drawSootPiece(32, CONNECT4_TURN_CY);
-      }
-      _tft->setTextDatum(TL_DATUM);
+      plank(21, 9, 198, 40, pine);
+      const bool red = turn == CONNECT4_TOTORO;
+      const char *text = numPlayers == 1 ? (red ? "YOUR TURN" : "CPU TURN")
+                                         : (red ? "RED TURN" : "YELLOW TURN");
+      label(text, 29, cream, 2, 134);
+      disc(46, 28, turn);
     }
 
     void drawStatusPill(const char *text) {
-      _tft->fillRoundRect(12, CONNECT4_STATUS_CY - CONNECT4_STATUS_H / 2,
-                          SCREENWIDTH - 24, CONNECT4_STATUS_H, 8, colorPanel());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorBoard(), colorPanel());
-      _tft->drawString(text, SCREENWIDTH / 2, CONNECT4_STATUS_CY, 2);
-      _tft->setTextDatum(TL_DATUM);
+      plank(24, 273, 192, 34, pine);
+      label(text, 290, cream);
     }
 
     void drawResult(const char *msg) {
-      _tft->fillRoundRect(12, CONNECT4_RESULT_Y, SCREENWIDTH - 24,
-                          CONNECT4_RESULT_H, 8, colorPanel());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorGold(), colorPanel());
-      _tft->drawString(msg, SCREENWIDTH / 2, CONNECT4_RESULT_Y + 14, 2);
-      _tft->setTextColor(colorCream(), colorPanel());
-      _tft->drawString("Tap to play again", SCREENWIDTH / 2,
-                       CONNECT4_RESULT_Y + 31, 2);
-      _tft->setTextDatum(TL_DATUM);
+      plank(12, CONNECT4_RESULT_Y, SCREENWIDTH - 24, CONNECT4_RESULT_H, pine);
+      label(msg, CONNECT4_RESULT_Y + 16, honey);
+      label("TAP TO PLAY AGAIN", CONNECT4_RESULT_Y + 30, cream, 1);
     }
 
     void ringWinningLine() {
       for (int i = 0; i < winCellCount; i++) {
         int col = winCells[i] % CONNECT4_COLS;
         int row = winCells[i] / CONNECT4_COLS;
-        _tft->drawCircle(cellCX(col), cellCY(row), CONNECT4_HOLE_R, colorGold());
-        _tft->drawCircle(cellCX(col), cellCY(row), CONNECT4_HOLE_R - 1, colorGold());
+        _tft->drawCircle(cellCX(col), cellCY(row), CONNECT4_HOLE_R, 0x87ff);
+        _tft->drawCircle(cellCX(col), cellCY(row), CONNECT4_HOLE_R - 1, 0x87ff);
       }
     }
 
@@ -769,12 +724,12 @@ class Scene_ConnectFour : public GameScene {
       const char *msg;
       if (numPlayers == 1) {
         bool playerWon = (winner == CONNECT4_TOTORO);
-        msg = playerWon ? "FOUR IN A ROW - YOU WIN!" : "SOOT GOT FOUR";
+        msg = playerWon ? "YOU WIN!" : "CPU WINS!";
         GameOutcome outcome = playerWon ? GAME_RESULT_WIN : GAME_RESULT_LOSS;
         GameResult::report(outcome, playerWon ? CONNECT4_WIN_COINS : 0);
         mlLogGameEnd(SCENE_CONNECT_FOUR, outcome, moveCount, aiDepth, sessionSeconds());
       } else {
-        msg = (winner == CONNECT4_TOTORO) ? "TOTORO WINS!" : "SOOT WINS!";
+        msg = (winner == CONNECT4_TOTORO) ? "RED WINS!" : "YELLOW WINS!";
         GameResult::report(GAME_RESULT_NEUTRAL, 0);
         mlLogGameEnd(SCENE_CONNECT_FOUR, GAME_RESULT_NEUTRAL, moveCount, 0,
                      sessionSeconds());
@@ -800,20 +755,14 @@ class Scene_ConnectFour : public GameScene {
                      sessionSeconds());
       }
       drawTurnBannerCleared();
-      drawResult("BOARD FULL - DRAW");
+      drawResult("DRAW");
       addSound(NOTE_E4, noteDurationMs(8, 700));
       addSound(NOTE_E4, noteDurationMs(8, 700));
     }
 
-    // The turn banner is meaningless once the round is over, and leaving
-    // "Soot is thinking..." on screen under a verdict reads as a hang.
     void drawTurnBannerCleared() {
-      int16_t y = CONNECT4_TURN_CY - CONNECT4_TURN_H / 2;
-      _tft->fillRoundRect(12, y, SCREENWIDTH - 24, CONNECT4_TURN_H, 8, colorPanel());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorCream(), colorPanel());
-      _tft->drawString("FOUR IN A ROW", SCREENWIDTH / 2, CONNECT4_TURN_CY, 2);
-      _tft->setTextDatum(TL_DATUM);
+      plank(21, 9, 198, 40, pine);
+      label("FOUR IN A ROW", 29, cream);
     }
 };
 

@@ -1,6 +1,9 @@
 #include "GameScene.h"
 #include "SoundPlayer.h"
 #include "SpriteAsset.h"
+#include "BackgroundCache.h"
+
+static BackgroundCache<SCREENWIDTH, SCREENHEIGHT> backgroundCache;
 
 #if defined(GESTURE_TOUCH_SAMPLER)
 #include "ml/TouchSampler.h"
@@ -66,6 +69,7 @@ static uint8_t avatarLocalMaskBit(Avatar *avatar, uint16_t localX, uint16_t loca
 }
 
 void GameScene :: destroyScene() {
+  backgroundCache.clear();
   numAvatar = 0;
   for (int i = 0; i < MAX_AVATAR; i++) {
     delete avatars[i];
@@ -85,6 +89,7 @@ void GameScene :: setBackground(const uint16_t* background) {
   setBackground(background, SCREENWIDTH);
 }
 void GameScene :: setBackground(const uint16_t* background, const uint32_t backgroundWidth) {
+  backgroundCache.clear();
   this->background = background;
   this->backgroundAsset = NULL;
   this->backgroundWidth = backgroundWidth;
@@ -95,6 +100,7 @@ void GameScene :: setBackgroundAsset(const SpriteAsset *asset) {
   setBackgroundAsset(asset, SCREENWIDTH);
 }
 void GameScene :: setBackgroundAsset(const SpriteAsset *asset, const uint32_t assetWidth) {
+  backgroundCache.select(asset);
   this->backgroundAsset = asset;
   this->background = NULL;
   this->backgroundWidth = assetWidth;
@@ -102,6 +108,7 @@ void GameScene :: setBackgroundAsset(const SpriteAsset *asset, const uint32_t as
   this->backgroundTiled = false;
 }
 void GameScene :: setBackgroundTile(const uint16_t* tile, uint16_t tileWidth, uint16_t tileHeight) {
+  backgroundCache.clear();
   this->background = tile;
   this->backgroundAsset = NULL;
   this->backgroundWidth = tileWidth;
@@ -111,6 +118,7 @@ void GameScene :: setBackgroundTile(const uint16_t* tile, uint16_t tileWidth, ui
   this->backgroundTileHeight = tileHeight;
 }
 void GameScene :: setBackgroundTileAsset(const SpriteAsset *tile) {
+  backgroundCache.clear();
   this->backgroundAsset = tile;
   this->background = NULL;
   this->backgroundWidth = tile->sheetWidth;
@@ -155,11 +163,7 @@ void GameScene :: drawBackgroundAsset(const SpriteAsset *asset) {
 
   for (uint16_t y = 0; y < SCREENHEIGHT; y++) {
     uint16_t *destPtr = &renderbuf[bufIdx][0];
-    for (uint16_t x = 0; x < SCREENWIDTH; x++) {
-      uint16_t sheetX = (uint16_t)((backgroundXOffset + x) % asset->sheetWidth);
-      uint16_t sheetY = (uint16_t)(y % asset->sheetHeight);
-      *destPtr++ = spriteAssetPixelRgb565(asset, sheetX, sheetY);
-    }
+    backgroundCache.draw(asset, backgroundXOffset, y, SCREENWIDTH, destPtr);
     _tft->pushPixels(&renderbuf[bufIdx][0], SCREENWIDTH);
     bufIdx = 1 - bufIdx;
   }
@@ -293,11 +297,7 @@ void GameScene::drawBg2Buffer(uint16_t x, uint16_t y, uint16_t width, uint16_t *
   }
 
   if (backgroundAsset != NULL) {
-    for (uint32_t i = 0; i < width; ++i) {
-      uint16_t sheetX = (uint16_t)((backgroundXOffset + x + i) % backgroundAsset->sheetWidth);
-      uint16_t sheetY = (uint16_t)(y % backgroundAsset->sheetHeight);
-      *destPtr++ = spriteAssetPixelRgb565(backgroundAsset, sheetX, sheetY);
-    }
+    backgroundCache.draw(backgroundAsset, backgroundXOffset + x, y, width, destPtr);
     return;
   }
 

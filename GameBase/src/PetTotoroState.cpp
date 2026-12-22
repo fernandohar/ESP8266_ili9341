@@ -160,7 +160,8 @@ void PetTotoroState::addCareXP(uint32_t amount) {
 }
 
 int PetTotoroState::stage() {
-  return (careXpValue >= PET_STAGE_ADULT_XP) ? PET_STAGE_ADULT : PET_STAGE_BABY;
+  if (careXpValue >= PET_STAGE_ADULT_XP) return PET_STAGE_ADULT;
+  return careXpValue >= PET_STAGE_YOUTH_XP ? PET_STAGE_YOUTH : PET_STAGE_BABY;
 }
 
 void PetTotoroState::reviveIfNeeded() {

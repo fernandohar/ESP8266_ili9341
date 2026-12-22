@@ -23,8 +23,8 @@
 #include "Scene_CatBusCross.h"
 #include "Scene_CoinReward.h"
 #include "Scene_SlidePuzzle.h"
-#include "Scene_Klotski.h"
 #include "Scene_ConnectFour.h"
+#include "Scene_ForestDescent.h"
 #if defined(TINYML_GESTURE_LOG)
 #include "Scene_GestureCapture.h"
 #endif
@@ -229,6 +229,9 @@ bool sampleTouchFast(uint16_t *x, uint16_t *y) {
 }
 #endif
 
+// Hold Left alone at boot to preview white art. Never overwrite saved XP.
+bool previewWhitePet=false;
+
 void setup() {
   Serial.begin(115200);
   Serial.println("Start up");
@@ -271,6 +274,7 @@ void setup() {
 
   Input::update();
   const GameInput &bootInput = Input::current();
+  previewWhitePet=bootInput.left && !bootInput.right;
   bool forceCal = bootInput.left && bootInput.right;
 
   if (!haveCal || forceCal) {
@@ -314,14 +318,14 @@ void setup() {
   manager->appendScene(new Scene_AcornCatch(tft));          // 1 - Acorn Catch
   manager->appendScene(new Scene_Settings(tft));            // 2 - Settings
   manager->appendScene(new Scene_TicTacToe(tft));           // 3 - Tic Tac Toe
-  manager->appendScene(new Scene_WhackAMole(tft));          // 4 - Whack-a-Mole
+  manager->appendScene(new Scene_WhackAMole(tft));          // 4 - Susuwatari Hunt
   manager->appendScene(new Scene_Status(tft));              // 5 - Status
   manager->appendScene(new Scene_Grocery(tft));             // 6 - Grocery (Eat)
   manager->appendScene(new Scene_CatBusCross(tft));         // 7 - Cat Bus Cross
   manager->appendScene(new Scene_CoinReward(tft));          // 8 - Coin reward
   manager->appendScene(new Scene_SlidePuzzle(tft));         // 9 - Slide Puzzle
-  manager->appendScene(new Scene_Klotski(tft));             // 10 - Klotski
-  manager->appendScene(new Scene_ConnectFour(tft));         // 11 - Four in a Row
+  manager->appendScene(new Scene_ConnectFour(tft));         // 10 - Four in a Row
+  manager->appendScene(new Scene_ForestDescent(tft));       // 11 - Forest Descent
 #if defined(TINYML_GESTURE_LOG)
   manager->appendScene(new Scene_GestureCapture(tft));      // 12 - Gesture capture
 #endif

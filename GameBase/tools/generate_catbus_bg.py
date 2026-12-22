@@ -235,9 +235,9 @@ def build_background(source_path, colors=PALETTE_SIZE):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--source", default="assets/catbus_cross_concept.png")
-    ap.add_argument("-o", "--output", default="src/image_catbus_cross_bg.h")
+    ap.add_argument("-o", "--output", default="src/image_catbus_cross_legacy.h")
     ap.add_argument("-n", "--name", default="catbus_cross_bg")
-    ap.add_argument("--preview", default="assets/catbus_cross_bg_preview.png")
+    ap.add_argument("--preview", default="assets/catbus_cross_legacy_preview.png")
     ap.add_argument("--soot-output", default="src/sprite_catbus_soot.h")
     ap.add_argument("--soot-name", default="sprite_catbus_soot")
     ap.add_argument("--soot-preview", default="assets/sprite_catbus_soot_preview.png")
