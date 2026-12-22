@@ -11,6 +11,7 @@
 #include "PetSave.h"
 #include "PetSim.h"
 #include "ClockFont.h"
+#include "ForestSky.h"
 #include "PetClock.h"
 #include "ml/MLGameHooks.h"
 #include "ml/CareActionPredictor.h"
@@ -451,7 +452,12 @@ class Scene_PetTotoro : public GameScene {
       if (dragging && speechUntilMs != 0) {
         drawSpeechBubble();  // the pet can be carried across the bubble
       }
+      updateSkyPeriod();
       drawClock(false);
+    }
+
+    void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) override {
+      ForestSky::decorateRow(skyPeriod, x, y, width, destPtr);
     }
 
     void initScene() {
@@ -459,8 +465,10 @@ class Scene_PetTotoro : public GameScene {
       paws=NULL;
       whiteEyes=0;
       idleSince=millis();
-      setBackgroundAsset(&pet_forest);
-      drawBackgroundAsset(&pet_forest);
+      skyPeriod = currentSkyPeriod();
+      skyCheckedMs = millis();
+      setBackgroundAsset(ForestSky::asset(skyPeriod));
+      drawBackgroundAsset(ForestSky::asset(skyPeriod));
 
       pets[0].avatar = NULL;
       eyeAttach = NULL;
@@ -2478,6 +2486,29 @@ class Scene_PetTotoro : public GameScene {
     }
 
     int clockShownMinute = -1;
+    ForestSkyPeriod skyPeriod = FOREST_SKY_DAY;
+    unsigned long skyCheckedMs = 0;
+
+    ForestSkyPeriod currentSkyPeriod() {
+      return PetClock::isSet() ? forestSkyPeriodForHour(PetClock::now().hour) : FOREST_SKY_DAY;
+    }
+
+    // Swaps to the evening/night forest when the clock crosses into a new part
+    // of the day, repainting the whole room once.
+    void updateSkyPeriod() {
+      unsigned long now = millis();
+      if (now - skyCheckedMs < 1000) {
+        return;
+      }
+      skyCheckedMs = now;
+      ForestSkyPeriod period = currentSkyPeriod();
+      if (period == skyPeriod) {
+        return;
+      }
+      skyPeriod = period;
+      setBackgroundAsset(ForestSky::asset(skyPeriod));
+      repaintRoom();
+    }
 
     // Repaints only when the minute changes, unless forced after something has
     // painted over it.
