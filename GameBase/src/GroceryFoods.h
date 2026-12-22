@@ -10,6 +10,9 @@
 //
 // Vegetables cost little and fill the pet up but cost happiness; sweets are the
 // other way round. Keep that trade-off when editing prices.
+//
+// One item stays free so a pet can always be fed, even before any coins have been
+// earned; it only nudges the stats, so games remain the way to feed well.
 
 #define GROCERY_FOOD_COUNT 12
 
@@ -26,7 +29,7 @@ inline const GroceryFood &groceryFood(int index) {
     {"Green onion", 10, 10, -10},
     {"Salad",       10, 14,   1},
     {"Onigiri",     15, 22,   1},
-    {"Yam",         10,  5,   1},
+    {"Yam",          0,  3,   1},
     {"Bun",         18, 25,   2},
     {"Hamburger",   22, 35,   2},
     {"Sushi",       25, 20,   3},

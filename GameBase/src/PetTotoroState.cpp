@@ -1,7 +1,7 @@
 #include "PetTotoroState.h"
 #include "PetSim.h"
 
-PetTotoroStats PetTotoroState::current = {PET_STAT_MAX, PET_STAT_MAX, PET_STAT_MAX, PET_STAT_MAX, PET_STAT_MAX};
+PetTotoroStats PetTotoroState::current = {PET_STAT_MAX, PET_START_HUNGER, PET_START_HAPPINESS, PET_STAT_MAX, PET_STAT_MAX};
 PetLifeState PetTotoroState::lifeState = PET_LIFE_ALIVE;
 uint32_t PetTotoroState::careXpValue = 0;
 uint32_t PetTotoroState::minutesSinceLastPetValue = 0;
@@ -13,8 +13,8 @@ float PetTotoroState::happyBoostAccumValue = 0;
 
 void PetTotoroState::reset() {
   current.health = PET_STAT_MAX;
-  current.hunger = PET_STAT_MAX;
-  current.happiness = PET_STAT_MAX;
+  current.hunger = PET_START_HUNGER;
+  current.happiness = PET_START_HAPPINESS;
   current.cleanness = PET_STAT_MAX;
   current.excitement = PET_STAT_MAX;
   lifeState = PET_LIFE_ALIVE;
