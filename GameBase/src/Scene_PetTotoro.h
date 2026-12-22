@@ -457,7 +457,7 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) override {
-      ForestSky::decorateRow(skyPeriod, x, y, width, destPtr);
+      ForestSky::decorateRow(x, y, width, destPtr);
     }
 
     void initScene() {
@@ -465,10 +465,11 @@ class Scene_PetTotoro : public GameScene {
       paws=NULL;
       whiteEyes=0;
       idleSince=millis();
-      skyPeriod = currentSkyPeriod();
+      skyMix = currentSkyMix();
       skyCheckedMs = millis();
-      setBackgroundAsset(ForestSky::asset(skyPeriod));
-      drawBackgroundAsset(ForestSky::asset(skyPeriod));
+      setBackgroundAsset(ForestSky::apply(skyMix));
+      invalidateBackgroundCache();
+      drawBackgroundAsset(backgroundAsset);
 
       pets[0].avatar = NULL;
       eyeAttach = NULL;
@@ -2486,27 +2487,32 @@ class Scene_PetTotoro : public GameScene {
     }
 
     int clockShownMinute = -1;
-    ForestSkyPeriod skyPeriod = FOREST_SKY_DAY;
+    ForestSkyMix skyMix = {0, 0};
     unsigned long skyCheckedMs = 0;
 
-    ForestSkyPeriod currentSkyPeriod() {
-      return PetClock::isSet() ? forestSkyPeriodForHour(PetClock::now().hour) : FOREST_SKY_DAY;
+    ForestSkyMix currentSkyMix() {
+      if (!PetClock::isSet()) {
+        return {0, 0};
+      }
+      CivilTime t = PetClock::now();
+      return ForestSky::mixAt(t.hour * 60 + t.minute);
     }
 
-    // Swaps to the evening/night forest when the clock crosses into a new part
-    // of the day, repainting the whole room once.
+    // Steps the forest's colours along as evening and night fall (a few
+    // minutes per step during a transition), repainting the room each step.
     void updateSkyPeriod() {
       unsigned long now = millis();
       if (now - skyCheckedMs < 1000) {
         return;
       }
       skyCheckedMs = now;
-      ForestSkyPeriod period = currentSkyPeriod();
-      if (period == skyPeriod) {
+      ForestSkyMix mix = currentSkyMix();
+      if (mix == skyMix) {
         return;
       }
-      skyPeriod = period;
-      setBackgroundAsset(ForestSky::asset(skyPeriod));
+      skyMix = mix;
+      setBackgroundAsset(ForestSky::apply(skyMix));
+      invalidateBackgroundCache();
       repaintRoom();
     }
 

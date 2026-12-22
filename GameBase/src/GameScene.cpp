@@ -107,6 +107,10 @@ void GameScene :: setBackgroundAsset(const SpriteAsset *asset, const uint32_t as
   this->backgroundXOffset = 0;
   this->backgroundTiled = false;
 }
+void GameScene :: invalidateBackgroundCache() {
+  backgroundCache.clear();
+  backgroundCache.select(backgroundAsset);
+}
 void GameScene :: setBackgroundTile(const uint16_t* tile, uint16_t tileWidth, uint16_t tileHeight) {
   backgroundCache.clear();
   this->background = tile;
