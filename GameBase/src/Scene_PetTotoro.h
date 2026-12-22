@@ -10,6 +10,8 @@
 #include "PendingMeal.h"
 #include "PetSave.h"
 #include "PetSim.h"
+#include "ClockFont.h"
+#include "PetClock.h"
 #include "ml/MLGameHooks.h"
 #include "ml/CareActionPredictor.h"
 #if defined(TINYML_GESTURE_INFERENCE)
@@ -97,7 +99,7 @@ extern bool previewWhitePet;
 // the pet has to stay available to the classifier.
 #define PET_DRAG_THRESHOLD 6
 // How high it can be lifted, and how fast it drops back when let go mid-air.
-#define PET_DRAG_MIN_Y 60
+#define PET_DRAG_MIN_Y 78
 #define PET_DROP_SPEED 7.0f
 // The resistive panel drops a reading now and then; ignore this many empty
 // ticks before deciding the finger really left the glass.
@@ -156,6 +158,19 @@ extern bool previewWhitePet;
 #define PET_REWARD_TOAST_MS 2200
 // How long a speech bubble (love note, greeting) stays up.
 #define PET_SPEECH_HOLD_MS 3500
+
+// Big "bubble" clock across the top of the room: smooth outlined digits
+// (ClockFont.h) blended straight onto the forest, with the date on a small
+// line above. No sprite reaches this band (leaves start at y 75, a carried
+// Totoro stops at PET_DRAG_MIN_Y), so renderScene() never paints over it.
+#define PET_CLOCK_BAND_H 74
+// Rows where the digit tops sit. The date's shadow ends at row 20 (22 under a
+// descender) and the time's outline starts at row 25, leaving a clear gap.
+#define PET_CLOCK_DATE_TOP 3
+#define PET_CLOCK_TIME_TOP 28
+#define PET_CLOCK_SHADOW_DY 2
+// Toasts and the sick banner sit just below the clock rather than over it.
+#define PET_BANNER_Y (PET_CLOCK_BAND_H + 4)
 
 enum PetMenuItem {
   PET_MENU_PLAY = 0,
@@ -436,6 +451,7 @@ class Scene_PetTotoro : public GameScene {
       if (dragging && speechUntilMs != 0) {
         drawSpeechBubble();  // the pet can be carried across the bubble
       }
+      drawClock(false);
     }
 
     void initScene() {
@@ -516,6 +532,7 @@ class Scene_PetTotoro : public GameScene {
       if (rewardToastUntilMs != 0) {
         drawRewardToast();
       }
+      drawClock(true);
       mlLogHubVisit();
       requestRender();
     }
@@ -1484,6 +1501,7 @@ class Scene_PetTotoro : public GameScene {
         unhappySinceMs = 0;
         addSound(NOTE_E5, noteDurationMs(16, 900));
         renderFullScreen();
+        drawClock(true);
         chooseNewPose(pets[0], now);
       }
     }
@@ -2087,6 +2105,7 @@ class Scene_PetTotoro : public GameScene {
       if (PetTotoroState::isSick()) {
         drawSickBanner();
       }
+      drawClock(true);
     }
 
     void openMenu() {
@@ -2440,7 +2459,7 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void drawRewardToast() {
-      int16_t y = 6;
+      int16_t y = PET_BANNER_Y;
       uint16_t bg = rgb565(40, 95, 55);
       _tft->fillRect(0, y, SCREENWIDTH, 22, bg);
       _tft->setTextDatum(MC_DATUM);
@@ -2450,12 +2469,109 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void drawSickBanner() {
-      int16_t y = 6;
+      int16_t y = PET_BANNER_Y;
       _tft->fillRect(0, y, SCREENWIDTH, 20, rgb565(150, 40, 40));
       _tft->setTextDatum(MC_DATUM);
       _tft->setTextColor(TFT_WHITE, rgb565(150, 40, 40));
       _tft->drawString("Totoro is unhappy - care for it!", SCREENWIDTH / 2, y + 10, 2);
       _tft->setTextDatum(TL_DATUM);
+    }
+
+    int clockShownMinute = -1;
+
+    // Repaints only when the minute changes, unless forced after something has
+    // painted over it.
+    void drawClock(bool force) {
+      if (!PetClock::isSet()) {
+        return;
+      }
+      CivilTime t = PetClock::now();
+      int minuteOfDay = t.hour * 60 + t.minute;
+      if (!force && minuteOfDay == clockShownMinute) {
+        return;
+      }
+      clockShownMinute = minuteOfDay;
+
+      char timeText[6];
+      char dateText[18];
+#if PET_CLOCK_24H
+      snprintf(timeText, sizeof(timeText), "%02u:%02u", t.hour, t.minute);
+#else
+      snprintf(timeText, sizeof(timeText), "%u:%02u", t.hour % 12 == 0 ? 12 : t.hour % 12,
+               t.minute);
+#endif
+      snprintf(dateText, sizeof(dateText), "%s %s %u",
+               civilWeekdayShort(civilWeekday(PetClock::nowEpoch())), civilMonthShort(t.month),
+               t.day);
+
+#if !PET_CLOCK_24H
+      // AM/PM rides on the date line so the digits can use the full width.
+      size_t len = strlen(dateText);
+      snprintf(dateText + len, sizeof(dateText) - len, "  %s", t.hour < 12 ? "AM" : "PM");
+#endif
+
+      // Per pixel: outline coverage in the high nibble, fill in the low one.
+      static uint8_t cover[PET_CLOCK_BAND_H][SCREENWIDTH];
+      memset(cover, 0, sizeof(cover));
+      stampClockText(cover, clockDateFont, dateText, PET_CLOCK_DATE_TOP);
+      stampClockText(cover, clockTimeFont, timeText, PET_CLOCK_TIME_TOP);
+
+      const uint16_t outlineColor = rgb565(112, 88, 184);
+      const uint16_t fillColor = rgb565(250, 248, 255);
+      const uint16_t shadowColor = rgb565(58, 70, 60);
+      uint16_t *line = renderbuf[0];
+      _tft->startWrite();
+      _tft->setAddrWindow(0, 0, SCREENWIDTH, PET_CLOCK_BAND_H);
+      for (int y = 0; y < PET_CLOCK_BAND_H; ++y) {
+        drawBg2Buffer(0, y, SCREENWIDTH, line);
+        for (int x = 0; x < SCREENWIDTH; ++x) {
+          uint8_t here = cover[y][x];
+          uint8_t shadow = y >= PET_CLOCK_SHADOW_DY ? cover[y - PET_CLOCK_SHADOW_DY][x] >> 4 : 0;
+          if (!here && !shadow) {
+            continue;
+          }
+          uint16_t c = line[x];
+          if (shadow) c = _tft->alphaBlend(shadow * 17, shadowColor, c);
+          if (here >> 4) c = _tft->alphaBlend((here >> 4) * 17, outlineColor, c);
+          if (here & 15) c = _tft->alphaBlend((here & 15) * 17, fillColor, c);
+          line[x] = c;
+        }
+        _tft->pushPixels(line, SCREENWIDTH);
+      }
+      _tft->endWrite();
+    }
+
+    // Lays text out centred on the screen with its digit tops on row `top`,
+    // merging each glyph's coverage into `cover` (neighbouring outlines overlap).
+    void stampClockText(uint8_t (*cover)[SCREENWIDTH], const ClockFont &font, const char *text,
+                        int16_t top) {
+      int16_t width = 0;
+      for (const char *p = text; *p; ++p) {
+        const char *slot = strchr(font.chars, *p);
+        if (slot) width += pgm_read_byte(&font.glyphs[slot - font.chars].advance);
+      }
+      int16_t penX = (SCREENWIDTH - width) / 2;
+      for (const char *p = text; *p; ++p) {
+        const char *slot = strchr(font.chars, *p);
+        if (!slot) continue;
+        ClockGlyph g;
+        memcpy_P(&g, &font.glyphs[slot - font.chars], sizeof(g));
+        const uint8_t *bits = font.bits + g.offset;
+        for (int16_t gy = 0; gy < g.h; ++gy) {
+          int16_t y = top + g.y + gy;
+          if (y < 0 || y >= PET_CLOCK_BAND_H) continue;
+          for (int16_t gx = 0; gx < g.w; ++gx) {
+            int16_t x = penX + g.x + gx;
+            if (x < 0 || x >= SCREENWIDTH) continue;
+            uint8_t v = pgm_read_byte(bits + gy * g.w + gx);
+            uint8_t cur = cover[y][x];
+            uint8_t o = max(v >> 4, cur >> 4);
+            uint8_t f = max(v & 15, cur & 15);
+            cover[y][x] = (o << 4) | f;
+          }
+        }
+        penX += g.advance;
+      }
     }
 
     void drawEscapedScreen() {

@@ -36,6 +36,7 @@ These are the current features provided in the project:
   - Reward system, earn coins from mini games. Coins used to purchase food / pet supply
   - Grocery store for purchasing food, food eaten shows progress.
   - Resetting to clear/wipe persisted progress
+  - Initial setup screen for the date and time, with a mini clock on the pet home. Without an RTC module the time is lost on power-off, so the setup screen returns on every boot, prefilled with the last saved time
 
 ## Screenshots
 

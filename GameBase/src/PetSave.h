@@ -25,6 +25,11 @@ class PetSave {
     static uint32_t bornEpoch();      // when the current pet's life started
     static void setLastSeenEpoch(uint32_t epoch);
     static void setBornEpoch(uint32_t epoch);
+
+    // Wall-clock time as of the last save, or 0 when the clock has never been
+    // set since the last factory reset. Boot uses it to decide whether the
+    // initial setup screen is needed and to prefill it.
+    static uint32_t savedClockEpoch();
 };
 
 #endif
