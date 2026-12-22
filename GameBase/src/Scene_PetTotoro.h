@@ -10,6 +10,7 @@
 #include "PendingMeal.h"
 #include "PetSave.h"
 #include "PetSim.h"
+#include "PetClock.h"
 #include "ml/MLGameHooks.h"
 #include "ml/CareActionPredictor.h"
 #if defined(TINYML_GESTURE_INFERENCE)
@@ -156,6 +157,15 @@ extern bool previewWhitePet;
 #define PET_REWARD_TOAST_MS 2200
 // How long a speech bubble (love note, greeting) stays up.
 #define PET_SPEECH_HOLD_MS 3500
+
+// Mini clock in the top-right corner. Nothing that moves on its own reaches this
+// high, so renderScene() leaves it alone; only a carried Totoro can cover it.
+#define PET_CLOCK_X 140
+#define PET_CLOCK_Y 4
+#define PET_CLOCK_W 96
+#define PET_CLOCK_H 44
+// Toasts and the sick banner sit just below the clock rather than over it.
+#define PET_BANNER_Y (PET_CLOCK_Y + PET_CLOCK_H + 4)
 
 enum PetMenuItem {
   PET_MENU_PLAY = 0,
@@ -436,6 +446,9 @@ class Scene_PetTotoro : public GameScene {
       if (dragging && speechUntilMs != 0) {
         drawSpeechBubble();  // the pet can be carried across the bubble
       }
+      // A carried or falling Totoro repaints the forest over the clock.
+      Avatar *a = pets[0].avatar;
+      drawClock((dragging || dropping) && a != NULL && a->y < PET_CLOCK_Y + PET_CLOCK_H);
     }
 
     void initScene() {
@@ -516,6 +529,7 @@ class Scene_PetTotoro : public GameScene {
       if (rewardToastUntilMs != 0) {
         drawRewardToast();
       }
+      drawClock(true);
       mlLogHubVisit();
       requestRender();
     }
@@ -1484,6 +1498,7 @@ class Scene_PetTotoro : public GameScene {
         unhappySinceMs = 0;
         addSound(NOTE_E5, noteDurationMs(16, 900));
         renderFullScreen();
+        drawClock(true);
         chooseNewPose(pets[0], now);
       }
     }
@@ -2087,6 +2102,7 @@ class Scene_PetTotoro : public GameScene {
       if (PetTotoroState::isSick()) {
         drawSickBanner();
       }
+      drawClock(true);
     }
 
     void openMenu() {
@@ -2440,7 +2456,7 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void drawRewardToast() {
-      int16_t y = 6;
+      int16_t y = PET_BANNER_Y;
       uint16_t bg = rgb565(40, 95, 55);
       _tft->fillRect(0, y, SCREENWIDTH, 22, bg);
       _tft->setTextDatum(MC_DATUM);
@@ -2450,11 +2466,66 @@ class Scene_PetTotoro : public GameScene {
     }
 
     void drawSickBanner() {
-      int16_t y = 6;
+      int16_t y = PET_BANNER_Y;
       _tft->fillRect(0, y, SCREENWIDTH, 20, rgb565(150, 40, 40));
       _tft->setTextDatum(MC_DATUM);
       _tft->setTextColor(TFT_WHITE, rgb565(150, 40, 40));
       _tft->drawString("Totoro is unhappy - care for it!", SCREENWIDTH / 2, y + 10, 2);
+      _tft->setTextDatum(TL_DATUM);
+    }
+
+    int clockShownMinute = -1;
+
+    // Repaints only when the minute changes, unless forced after something has
+    // painted over it.
+    void drawClock(bool force) {
+      if (!PetClock::isSet()) {
+        return;
+      }
+      CivilTime t = PetClock::now();
+      int minuteOfDay = t.hour * 60 + t.minute;
+      if (!force && minuteOfDay == clockShownMinute) {
+        return;
+      }
+      clockShownMinute = minuteOfDay;
+
+      char timeText[6];
+      char dateText[12];
+#if PET_CLOCK_24H
+      snprintf(timeText, sizeof(timeText), "%02u:%02u", t.hour, t.minute);
+#else
+      snprintf(timeText, sizeof(timeText), "%u:%02u", t.hour % 12 == 0 ? 12 : t.hour % 12,
+               t.minute);
+#endif
+      snprintf(dateText, sizeof(dateText), "%s %s %u",
+               civilWeekdayShort(civilWeekday(PetClock::nowEpoch())), civilMonthShort(t.month),
+               t.day);
+
+      uint16_t fill = rgb565(24, 44, 28);
+      _tft->fillRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 8, fill);
+      _tft->drawRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 8,
+                          rgb565(120, 170, 110));
+
+      int16_t cx = PET_CLOCK_X + PET_CLOCK_W / 2;
+      int16_t timeW = _tft->textWidth(timeText, 4);
+#if !PET_CLOCK_24H
+      const char *ampm = t.hour < 12 ? "AM" : "PM";
+      int16_t ampmW = _tft->textWidth(ampm, 2);
+      int16_t left = cx - (timeW + 3 + ampmW) / 2;
+#else
+      int16_t left = cx - timeW / 2;
+#endif
+      // Transparent text: the pill was just filled, and the two lines' glyph
+      // cells overlap by a couple of rows.
+      _tft->setTextDatum(ML_DATUM);
+      _tft->setTextColor(rgb565(245, 238, 210));
+      _tft->drawString(timeText, left, PET_CLOCK_Y + 16, 4);
+#if !PET_CLOCK_24H
+      _tft->drawString(ampm, left + timeW + 3, PET_CLOCK_Y + 20, 2);
+#endif
+      _tft->setTextDatum(MC_DATUM);
+      _tft->setTextColor(rgb565(190, 214, 170));
+      _tft->drawString(dateText, cx, PET_CLOCK_Y + 35, 2);
       _tft->setTextDatum(TL_DATUM);
     }
 

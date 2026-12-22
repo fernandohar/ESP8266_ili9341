@@ -10,6 +10,11 @@ static const uint16_t PET_SAVE_MAGIC = 0x7003;
 // RAM too so callers (boot-time catch-up) can read it without reopening NVS.
 static uint32_t s_lastSeenEpoch = 0;
 static uint32_t s_bornEpoch = 0;
+static uint32_t s_clockEpoch = 0;
+
+uint32_t PetSave::savedClockEpoch() {
+  return s_clockEpoch;
+}
 
 uint32_t PetSave::lastSeenEpoch() {
   return s_lastSeenEpoch;
@@ -56,6 +61,8 @@ bool PetSave::load() {
     s_bornEpoch = prefs.getUInt("born", 0);
     ok = true;
   }
+  // Outside the magic check: the setup screen can run before a pet save exists.
+  s_clockEpoch = prefs.getUInt("clk", 0);
 
   prefs.end();
   return ok;
@@ -85,6 +92,10 @@ void PetSave::save() {
   prefs.putUChar("life", (uint8_t)PetTotoroState::life());
   prefs.putUInt("seen", s_lastSeenEpoch);
   prefs.putUInt("born", s_bornEpoch);
+  if (PetClock::isSet()) {
+    s_clockEpoch = PetClock::nowEpoch();
+    prefs.putUInt("clk", s_clockEpoch);
+  }
   prefs.putUShort("magic", PET_SAVE_MAGIC);
   prefs.end();
 }
@@ -97,6 +108,7 @@ void PetSave::wipe() {
   }
   s_lastSeenEpoch = 0;
   s_bornEpoch = 0;
+  s_clockEpoch = 0;
   PetTotoroState::reset();
   GameProgress::resetCoins();
 }
@@ -111,6 +123,7 @@ void PetSave::save() {
 void PetSave::wipe() {
   s_lastSeenEpoch = 0;
   s_bornEpoch = 0;
+  s_clockEpoch = 0;
   PetTotoroState::reset();
   GameProgress::resetCoins();
 }
