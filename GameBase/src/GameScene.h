@@ -106,6 +106,12 @@ class GameScene {
     virtual void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) {}
     // Drops cached background rows after the current asset's palette changed.
     void invalidateBackgroundCache();
+    // Lets a scene paint fixed overlays (a clock, a speech bubble) over every
+    // composed row just before it is pushed, so sprites moving underneath can
+    // never wipe them.
+    virtual void overlayRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) {}
+    // Recomposes one rectangle (background, every sprite, overlays) and pushes it.
+    void renderRegion(int16_t x, int16_t y, int16_t w, int16_t h);
 
     void drawAvatar2Buffer(Avatar *avatar, uint16_t* destPtr, uint16_t y, uint16_t maxWidth, uint16_t srcStartX = 0);
     
