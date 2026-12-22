@@ -98,7 +98,7 @@ extern bool previewWhitePet;
 // the pet has to stay available to the classifier.
 #define PET_DRAG_THRESHOLD 6
 // How high it can be lifted, and how fast it drops back when let go mid-air.
-#define PET_DRAG_MIN_Y 60
+#define PET_DRAG_MIN_Y 78
 #define PET_DROP_SPEED 7.0f
 // The resistive panel drops a reading now and then; ignore this many empty
 // ticks before deciding the finger really left the glass.
@@ -158,14 +158,18 @@ extern bool previewWhitePet;
 // How long a speech bubble (love note, greeting) stays up.
 #define PET_SPEECH_HOLD_MS 3500
 
-// Mini clock in the top-right corner. Nothing that moves on its own reaches this
-// high, so renderScene() leaves it alone; only a carried Totoro can cover it.
-#define PET_CLOCK_X 140
-#define PET_CLOCK_Y 4
-#define PET_CLOCK_W 96
-#define PET_CLOCK_H 44
+// Big "bubble" clock across the top of the room: outlined chunky digits
+// composited straight onto the forest, with the date on a small line above.
+// No sprite reaches this band (leaves start at y 75, a carried Totoro stops at
+// PET_DRAG_MIN_Y), so renderScene() never paints over the digits.
+#define PET_CLOCK_BAND_H 74
+#define PET_CLOCK_DATE_TOP 5
+#define PET_CLOCK_DATE_H 15
+#define PET_CLOCK_TIME_TOP 27
+#define PET_CLOCK_TIME_H 43
+#define PET_CLOCK_MAX_W 216
 // Toasts and the sick banner sit just below the clock rather than over it.
-#define PET_BANNER_Y (PET_CLOCK_Y + PET_CLOCK_H + 4)
+#define PET_BANNER_Y (PET_CLOCK_BAND_H + 4)
 
 enum PetMenuItem {
   PET_MENU_PLAY = 0,
@@ -446,9 +450,7 @@ class Scene_PetTotoro : public GameScene {
       if (dragging && speechUntilMs != 0) {
         drawSpeechBubble();  // the pet can be carried across the bubble
       }
-      // A carried or falling Totoro repaints the forest over the clock.
-      Avatar *a = pets[0].avatar;
-      drawClock((dragging || dropping) && a != NULL && a->y < PET_CLOCK_Y + PET_CLOCK_H);
+      drawClock(false);
     }
 
     void initScene() {
@@ -2490,7 +2492,7 @@ class Scene_PetTotoro : public GameScene {
       clockShownMinute = minuteOfDay;
 
       char timeText[6];
-      char dateText[12];
+      char dateText[18];
 #if PET_CLOCK_24H
       snprintf(timeText, sizeof(timeText), "%02u:%02u", t.hour, t.minute);
 #else
@@ -2501,34 +2503,119 @@ class Scene_PetTotoro : public GameScene {
                civilWeekdayShort(civilWeekday(PetClock::nowEpoch())), civilMonthShort(t.month),
                t.day);
 
-      // Same soft palette as the setup screen.
-      uint16_t edge = rgb565(176, 160, 226);
-      _tft->fillRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 14, TFT_WHITE);
-      _tft->drawRoundRect(PET_CLOCK_X, PET_CLOCK_Y, PET_CLOCK_W, PET_CLOCK_H, 14, edge);
-      _tft->drawRoundRect(PET_CLOCK_X + 1, PET_CLOCK_Y + 1, PET_CLOCK_W - 2, PET_CLOCK_H - 2, 13,
-                          edge);
+#if !PET_CLOCK_24H
+      // AM/PM rides on the date line so the digits can use the full width.
+      size_t len = strlen(dateText);
+      snprintf(dateText + len, sizeof(dateText) - len, "  %s", t.hour < 12 ? "AM" : "PM");
+#endif
 
-      int16_t cx = PET_CLOCK_X + PET_CLOCK_W / 2;
-      int16_t timeW = _tft->textWidth(timeText, 4);
-#if !PET_CLOCK_24H
-      const char *ampm = t.hour < 12 ? "AM" : "PM";
-      int16_t ampmW = _tft->textWidth(ampm, 2);
-      int16_t left = cx - (timeW + 3 + ampmW) / 2;
-#else
-      int16_t left = cx - timeW / 2;
-#endif
-      // Transparent text: the pill was just filled, and the two lines' glyph
-      // cells overlap by a couple of rows.
-      _tft->setTextDatum(ML_DATUM);
-      _tft->setTextColor(rgb565(104, 84, 170));
-      _tft->drawString(timeText, left, PET_CLOCK_Y + 16, 4);
-#if !PET_CLOCK_24H
-      _tft->drawString(ampm, left + timeW + 3, PET_CLOCK_Y + 20, 2);
-#endif
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(rgb565(176, 84, 116));
-      _tft->drawString(dateText, cx, PET_CLOCK_Y + 35, 2);
-      _tft->setTextDatum(TL_DATUM);
+      static uint8_t grid[PET_CLOCK_BAND_H][SCREENWIDTH];
+      memset(grid, 0, sizeof(grid));
+      stampBubbleText(grid, dateText, 2, PET_CLOCK_DATE_TOP, PET_CLOCK_DATE_H, 1.0f, 2);
+      stampBubbleText(grid, timeText, 4, PET_CLOCK_TIME_TOP, PET_CLOCK_TIME_H, 1.4f, 3);
+
+      // Fill, outline, and a soft drop shadow, like the toy's screen digits.
+      const uint16_t colors[4] = {0, rgb565(112, 88, 184), rgb565(250, 248, 255),
+                                  rgb565(58, 70, 60)};
+      uint16_t *line = renderbuf[0];
+      _tft->startWrite();
+      _tft->setAddrWindow(0, 0, SCREENWIDTH, PET_CLOCK_BAND_H);
+      for (int y = 0; y < PET_CLOCK_BAND_H; ++y) {
+        drawBg2Buffer(0, y, SCREENWIDTH, line);
+        for (int x = 0; x < SCREENWIDTH; ++x) {
+          if (grid[y][x]) {
+            line[x] = colors[grid[y][x]];
+          }
+        }
+        _tft->pushPixels(line, SCREENWIDTH);
+      }
+      _tft->endWrite();
+    }
+
+    // Renders text in a TFT font, crops it to its ink, scales it to inkH rows
+    // and `stretch` times as wide (capped to PET_CLOCK_MAX_W) into the clock
+    // grid centred on the screen, then grows an outline and a shadow around it. Grid values:
+    // 0 forest, 1 outline, 2 fill, 3 shadow.
+    void stampBubbleText(uint8_t (*grid)[SCREENWIDTH], const char *text, uint8_t font,
+                         int16_t top, int16_t inkH, float stretch, int16_t outline) {
+      int16_t w = _tft->textWidth(text, font);
+      int16_t h = _tft->fontHeight(font);
+      TFT_eSprite glyphs(_tft);
+      glyphs.setColorDepth(8);
+      if (glyphs.createSprite(w, h) == NULL) {
+        return;
+      }
+      glyphs.fillSprite(TFT_BLACK);
+      glyphs.setTextColor(TFT_WHITE);
+      glyphs.drawString(text, 0, 0, font);
+
+      int16_t minX = w, maxX = -1, minY = h, maxY = -1;
+      for (int16_t y = 0; y < h; ++y) {
+        for (int16_t x = 0; x < w; ++x) {
+          if (glyphs.readPixelValue(x, y)) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < 0) {
+        glyphs.deleteSprite();
+        return;
+      }
+      int16_t srcW = maxX - minX + 1;
+      int16_t srcH = maxY - minY + 1;
+      float sy = (float)inkH / srcH;
+      float sx = sy * stretch;
+      if (srcW * sx > PET_CLOCK_MAX_W) {
+        sx = (float)PET_CLOCK_MAX_W / srcW;
+      }
+      int16_t outW = (int16_t)(srcW * sx);
+      int16_t left = (SCREENWIDTH - outW) / 2;
+      for (int16_t oy = 0; oy < inkH; ++oy) {
+        int16_t gy = top + oy;
+        if (gy < 0 || gy >= PET_CLOCK_BAND_H) continue;
+        int16_t srcY = minY + (int16_t)(oy / sy);
+        for (int16_t ox = 0; ox < outW; ++ox) {
+          if (glyphs.readPixelValue(minX + (int16_t)(ox / sx), srcY)) {
+            grid[gy][left + ox] = 2;
+          }
+        }
+      }
+      glyphs.deleteSprite();
+
+      int16_t y0 = top - outline < 0 ? 0 : top - outline;
+      int16_t y1 = top + inkH + outline >= PET_CLOCK_BAND_H ? PET_CLOCK_BAND_H - 1 : top + inkH + outline;
+      int16_t x0 = left - outline < 0 ? 0 : left - outline;
+      int16_t x1 = left + outW + outline >= SCREENWIDTH ? SCREENWIDTH - 1 : left + outW + outline;
+      for (int16_t y = y0; y <= y1; ++y) {
+        for (int16_t x = x0; x <= x1; ++x) {
+          if (grid[y][x]) continue;
+          bool near = false;
+          for (int16_t dy = -outline; dy <= outline && !near; ++dy) {
+            for (int16_t dx = -outline; dx <= outline; ++dx) {
+              int16_t ny = y + dy, nx = x + dx;
+              if (dx * dx + dy * dy > outline * outline + 1 || ny < 0 ||
+                  ny >= PET_CLOCK_BAND_H || nx < 0 || nx >= SCREENWIDTH) {
+                continue;
+              }
+              if (grid[ny][nx] == 2) {
+                near = true;
+                break;
+              }
+            }
+          }
+          if (near) grid[y][x] = 1;
+        }
+      }
+      for (int16_t y = y1; y >= y0; --y) {
+        for (int16_t x = x0; x <= x1; ++x) {
+          if (grid[y][x] == 1 && y + 2 < PET_CLOCK_BAND_H && grid[y + 2][x] == 0) {
+            grid[y + 2][x] = 3;
+          }
+        }
+      }
     }
 
     void drawEscapedScreen() {
