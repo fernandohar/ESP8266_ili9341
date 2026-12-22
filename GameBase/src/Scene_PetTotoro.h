@@ -38,11 +38,13 @@ extern bool previewWhitePet;
 #define PET_WALK_MIN_Y 212
 #define PET_WALK_MAX_Y 272
 #define PET_WALK_SPEED 1.4f
-#define MAX_SOOT 8
+#define MAX_SOOT PET_SOOT_MAX_ON_GROUND
 #define PET_SOOT_VARIANT_COUNT 16
-
-#define PET_SOOT_SPAWN_MIN_MS 18000
-#define PET_SOOT_SPAWN_MAX_MS 36000
+#define PET_SOOT_SIZE 16
+// Soot sits on the same ground line as Totoro's feet, a few pixels nearer or
+// further back, and keeps a little apart from other soot.
+#define PET_SOOT_GROUND_JITTER 10
+#define PET_SOOT_SPACING 22
 
 // Unhappy pet may leave after this grace period (powered-on time).
 #define PET_UNHAPPY_GRACE_MS 60000
@@ -187,6 +189,9 @@ class Scene_PetTotoro : public GameScene {
   public:
     Scene_PetTotoro(TFT_eSPI *tft) {
       GameScene::_tft = tft;
+      for (int i = 0; i < MAX_SOOT; i++) {
+        sootSlots[i] = SootSlot{NULL, false, 0, 0, 0};
+      }
     }
 
     void update(boolean isTouching, boolean *needChangeScene, int *nextSceneIndex) {
@@ -480,13 +485,18 @@ class Scene_PetTotoro : public GameScene {
       // Apply any pending mini-game reward before choosing the sprite, so a
       // stage-up from the earned care-XP is reflected immediately.
       applyGameReward();
+      initSootPool();  // first, so soot is drawn under Totoro and the meadow
       setupStagePet();
       initMeadow(millis());
-      initSootPool();
 
       wasTouching = false;
       unhappySinceMs = 0;
-      nextSootSpawnMs = millis() + PET_SOOT_SPAWN_MIN_MS;
+      // The soot clock keeps running through games and the shop; a deadline that
+      // passed while away starts a fresh wait instead of dropping soot on arrival.
+      if (nextSootSpawnMs == 0 || (long)(millis() - nextSootSpawnMs) >= 0) {
+        scheduleSoot(millis());
+      }
+      mealSootAtMs = 0;
 
       if (PetTotoroState::isSick()) {
         // Resumed while very unhappy: hold still and start the grace clock now.
@@ -527,7 +537,6 @@ class Scene_PetTotoro : public GameScene {
       dropping = false;
       for (int i = 0; i < MAX_SOOT; i++) {
         sootSlots[i].avatar = NULL;
-        sootSlots[i].active = false;
       }
       // GameScene::destroyScene() frees every avatar (incl. the attachments);
       // just drop our cached pointers/flag.
@@ -538,10 +547,13 @@ class Scene_PetTotoro : public GameScene {
     }
 
   private:
+    // Soot outlives the scene: leaving for a game or the shop and coming back
+    // finds it where it was, still waiting to be cleaned.
     struct SootSlot {
       Avatar *avatar;
       bool active;
       int variant;
+      int16_t x, y;
     };
 
     struct Pet {
@@ -654,15 +666,16 @@ class Scene_PetTotoro : public GameScene {
     unsigned long speechUntilMs = 0;
 
     unsigned long nextSootSpawnMs = 0;
+    unsigned long mealSootAtMs = 0;  // 0 = no meal waiting to come out
 
     void initSootPool() {
       SpriteSheet sheet(sprite_soot, sprite_sootMask, SPRITE_SOOT_WIDTH, SPRITE_SOOT_HEIGHT);
       for (int i = 0; i < MAX_SOOT; i++) {
-        sootSlots[i].variant = 0;
-        sootSlots[i].active = false;
-        sootSlots[i].avatar = sheet.createAvatar(-40, SCREENHEIGHT + 20,
-                                                 SpriteSheet::readRegion(sprite_sootRegions, 0));
-        appendAvatar(sootSlots[i].avatar);
+        SootSlot &slot = sootSlots[i];
+        slot.avatar = slot.active
+            ? sheet.createAvatar(slot.x, slot.y, SpriteSheet::readRegion(sprite_sootRegions, slot.variant))
+            : sheet.createAvatar(-40, SCREENHEIGHT + 20, SpriteSheet::readRegion(sprite_sootRegions, 0));
+        appendAvatar(slot.avatar);
       }
     }
 
@@ -1328,6 +1341,10 @@ class Scene_PetTotoro : public GameScene {
       }
 
       PetTotoroState::adjustHunger(mealHunger);
+      if (mealHunger >= PET_SOOT_MEAL_HUNGER) {
+        mealSootAtMs = now + PET_SOOT_AFTER_MEAL_MIN_MS +
+                       (unsigned long)random(0, PET_SOOT_AFTER_MEAL_MAX_MS - PET_SOOT_AFTER_MEAL_MIN_MS);
+      }
       PetTotoroState::adjustHappiness(mealHappiness);
       PetTotoroState::addCareXP(PET_EAT_CARE_XP);
       PetSave::save();
@@ -1511,17 +1528,40 @@ class Scene_PetTotoro : public GameScene {
       return count;
     }
 
-    void updateSoot(unsigned long now) {
-      return;  // TEMP(anniversary): no pooping/soot while celebrating.
-      if (roomState != PET_ROOM_ACTIVE) {
-        return;
-      }
-      if (now < nextSootSpawnMs || activeSootCount() >= MAX_SOOT) {
-        return;
-      }
+    void scheduleSoot(unsigned long now) {
+      nextSootSpawnMs = now + PET_SOOT_SPAWN_MIN_MS +
+                        (unsigned long)random(0, PET_SOOT_SPAWN_MAX_MS - PET_SOOT_SPAWN_MIN_MS);
+    }
 
-      nextSootSpawnMs = now + PET_SOOT_SPAWN_MIN_MS + random(0, PET_SOOT_SPAWN_MAX_MS - PET_SOOT_SPAWN_MIN_MS);
-      spawnSoot();
+    void updateSoot(unsigned long now) {
+      if (roomState != PET_ROOM_ACTIVE || eating) {
+        return;
+      }
+      if (mealSootAtMs != 0 && (long)(now - mealSootAtMs) >= 0) {
+        mealSootAtMs = 0;
+        spawnSoot();
+      }
+      if ((long)(now - nextSootSpawnMs) >= 0) {
+        scheduleSoot(now);
+        spawnSoot();
+      }
+    }
+
+    // Somewhere along the ground line, clear of the other soot if there is room.
+    void pickSootSpot(int16_t *x, int16_t *y) {
+      for (int attempt = 0; attempt < 8; attempt++) {
+        *x = PET_WALK_MIN_X + random(0, PET_WALK_MAX_X - PET_WALK_MIN_X - PET_SOOT_SIZE);
+        *y = PET_GROUND_Y - PET_SOOT_SIZE - random(0, PET_SOOT_GROUND_JITTER);
+        bool clear = true;
+        for (int i = 0; i < MAX_SOOT && clear; i++) {
+          if (sootSlots[i].active && abs((int)sootSlots[i].x - *x) < PET_SOOT_SPACING) {
+            clear = false;
+          }
+        }
+        if (clear) {
+          return;
+        }
+      }
     }
 
     void spawnSoot() {
@@ -1531,12 +1571,14 @@ class Scene_PetTotoro : public GameScene {
         }
 
         int variant = random(0, PET_SOOT_VARIANT_COUNT);
-        int16_t spawnX = PET_WALK_MIN_X + random(0, PET_WALK_MAX_X - PET_WALK_MIN_X - SPRITE_SOOT_WIDTH);
-        int16_t spawnY = PET_WALK_MIN_Y + random(0, PET_WALK_MAX_Y - PET_WALK_MIN_Y - SPRITE_SOOT_HEIGHT);
+        int16_t spawnX = 0, spawnY = 0;
+        pickSootSpot(&spawnX, &spawnY);
 
         SpriteSheet sheet(sprite_soot, sprite_sootMask, SPRITE_SOOT_WIDTH, SPRITE_SOOT_HEIGHT);
         sheet.applyRegion(sootSlots[i].avatar, SpriteSheet::readRegion(sprite_sootRegions, variant));
         sootSlots[i].avatar->setPos(spawnX, spawnY);
+        sootSlots[i].x = spawnX;
+        sootSlots[i].y = spawnY;
         sootSlots[i].avatar->setVelocity(0, 0);
         sootSlots[i].avatar->requestRedraw();
         sootSlots[i].active = true;
