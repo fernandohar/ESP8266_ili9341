@@ -70,6 +70,10 @@ extern bool previewWhitePet;
 #define PET_AWAKE_MAX_MS 180000L
 #define PET_NAP_MIN_MS 30000L
 #define PET_NAP_MAX_MS 75000L
+// At bedtime (the forest more than halfway to night) Totoro dozes off soon
+// after the last poke and sleeps until poked again.
+#define PET_BEDTIME_AWAKE_MIN_MS 10000L
+#define PET_BEDTIME_AWAKE_MAX_MS 20000L
 #define PET_POSE_MIN_MS 2500
 #define PET_POSE_MAX_MS 5000
 #define PET_WALK_FRAME_MS 220
@@ -602,7 +606,12 @@ class Scene_PetTotoro : public GameScene {
     unsigned long napDueMs = 0;
 
     void deferNap(unsigned long now) {
-      napDueMs = now + random(PET_AWAKE_MIN_MS, PET_AWAKE_MAX_MS);
+      napDueMs = now + (bedtime() ? random(PET_BEDTIME_AWAKE_MIN_MS, PET_BEDTIME_AWAKE_MAX_MS)
+                                  : random(PET_AWAKE_MIN_MS, PET_AWAKE_MAX_MS));
+    }
+
+    bool bedtime() const {
+      return skyMix.night >= FOREST_SKY_LEVELS / 2;
     }
 
     void wakePet(Pet &p, unsigned long now) {
@@ -1039,7 +1048,7 @@ class Scene_PetTotoro : public GameScene {
       if (chase == FreeFlight) {
         if (busy || petPressed || hasWalkTarget || gather != Waiting ||
             (int32_t)(now-nextChase) < 0 || (int32_t)(nextDrop-now) < 7000 ||
-            (int32_t)(napDueMs-now) < 7000 ||
+            (int32_t)(napDueMs-now) < 7000 || bedtime() ||
             (p.pose != TOTORO_POSE_STAND && p.pose != TOTORO_POSE_SIT)) return false;
         chaseDir = p.avatar->x < (PET_WALK_MIN_X+PET_WALK_MAX_X-p.frameW)/2 ? 1 : -1;
         chaseDistance = random(48, 69);
@@ -1468,9 +1477,14 @@ class Scene_PetTotoro : public GameScene {
         p.avatar->setPos(p.avatar->x,petGroundY(p));
       }
       if (!starving && p.pose == TOTORO_POSE_SLEEP) {
-        if (due) {
+        if (due && !bedtime()) {
           wakePet(p, now);
-        } else if (white()) { advanceWhite(p,now);
+          return;
+        }
+        if (due) {
+          p.nextPoseMs = now + PET_NAP_MAX_MS;  // sleeps on through the night
+        }
+        if (white()) { advanceWhite(p,now);
         } else if (now - p.poseFrameMs >= 1400) {
           p.poseFrameMs = now;
           p.poseFrameB = !p.poseFrameB;
@@ -2510,7 +2524,11 @@ class Scene_PetTotoro : public GameScene {
       if (mix == skyMix) {
         return;
       }
+      bool wasBedtime = bedtime();
       skyMix = mix;
+      if (bedtime() && !wasBedtime) {
+        deferNap(now);  // get sleepy now rather than after a daytime stretch
+      }
       setBackgroundAsset(ForestSky::apply(skyMix));
       invalidateBackgroundCache();
       repaintRoom();
