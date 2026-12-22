@@ -17,9 +17,11 @@
 #include "sprite_grocery_food.h"
 
 // Grocery store reached from the pet's radial menu ("Eat"). Grass tile backdrop
-// with two wood-branch shelves. Select a food with LEFT/RIGHT or tap; HOME buys
-// the selection (if affordable) and returns to the pet. Tap Home at the bottom
-// to leave without buying. Previous / Next flip pages (8 items per page).
+// with two wood-branch shelves. Select a food with LEFT/RIGHT or tap; tapping the
+// selected food again buys it (if affordable) and returns to the pet, and an
+// unaffordable one shows a "Not enough coins" notice instead. HOME - the button or
+// the on-screen one - always offers to leave, behind a Yes / No prompt.
+// Previous / Next flip pages (8 items per page).
 //
 // Layout:
 //   [Coins][Cost]
@@ -54,6 +56,18 @@ class Scene_Grocery : public GameScene {
     void update(boolean isTouching, boolean *needChangeScene, int *nextSceneIndex) {
       const GameInput &input = Input::current();
 
+      if (confirmOpen) {
+        updateLeavePrompt(isTouching, input, needChangeScene, nextSceneIndex);
+        wasTouching = isTouching;
+        return;
+      }
+
+      bool anyInput = input.leftPressed || input.rightPressed || input.homePressed ||
+                      (isTouching && !wasTouching);
+      if (noticeUntilMs != 0 && (anyInput || millis() >= noticeUntilMs)) {
+        closeOverlay();
+      }
+
       if (input.leftPressed) {
         moveSelection(-1);
       } else if (input.rightPressed) {
@@ -61,7 +75,7 @@ class Scene_Grocery : public GameScene {
       }
 
       if (input.homePressed) {
-        tryBuyAndReturn(needChangeScene, nextSceneIndex);
+        openLeavePrompt();
         wasTouching = isTouching;
         return;
       }
@@ -75,9 +89,7 @@ class Scene_Grocery : public GameScene {
             return;
           }
           if (inRect(tx, ty, HOME_X, NAV_Y, NAV_W, NAV_H)) {
-            addSound(NOTE_G5, noteDurationMs(8, 800));
-            *needChangeScene = true;
-            *nextSceneIndex = SCENE_PET_TOTORO;
+            openLeavePrompt();
             wasTouching = isTouching;
             return;
           }
@@ -117,6 +129,8 @@ class Scene_Grocery : public GameScene {
       wasTouching = false;
       suppressTouchUntilMs = millis() + 250;
       selIndex = 0;
+      confirmOpen = false;
+      noticeUntilMs = 0;
       setBackgroundTile(grass_tile, GRASS_TILE_WIDTH, GRASS_TILE_HEIGHT);
       drawStore();
     }
@@ -242,6 +256,7 @@ class Scene_Grocery : public GameScene {
       const GroceryFood &f = food(selIndex);
       if (GameProgress::getCoins() < f.cost) {
         addSound(NOTE_A3, noteDurationMs(16, 700));
+        showNotEnoughCoins(f.cost - GameProgress::getCoins());
         return;
       }
       GameProgress::setCoins(GameProgress::getCoins() - f.cost);
@@ -351,8 +366,10 @@ class Scene_Grocery : public GameScene {
       pill(6, 6, 112, 26, rgb565(70, 120, 120), rgb565(200, 240, 240), buf);
 
       costText(f.cost, buf, sizeof(buf));
-      pill(SCREENWIDTH - 6 - 112, 6, 112, 26, rgb565(120, 100, 70),
-           rgb565(245, 225, 190), buf);
+      const bool affordable = GameProgress::getCoins() >= f.cost;
+      pill(SCREENWIDTH - 6 - 112, 6, 112, 26,
+           affordable ? rgb565(120, 100, 70) : rgb565(130, 45, 45),
+           affordable ? rgb565(245, 225, 190) : rgb565(240, 160, 160), buf);
 
       uint16_t nameBg = rgb565(60, 110, 110);
       _tft->fillRoundRect(6, 36, SCREENWIDTH - 12, 28, 8, nameBg);
@@ -471,9 +488,116 @@ class Scene_Grocery : public GameScene {
       }
     }
 
+    // ---- Overlays: the leave prompt and the "Not enough coins" notice ----------
+    // Both sit inside the shelf band, so closing one only has to rebuild that band.
+
+    static const int16_t PANEL_X = 20;
+    static const int16_t PANEL_W = SCREENWIDTH - 40;
+    static const int16_t PROMPT_Y = 132;
+    static const int16_t PROMPT_H = 108;
+    static const int16_t CHOICE_Y = PROMPT_Y + 60;
+    static const int16_t CHOICE_W = 72;
+    static const int16_t CHOICE_H = 32;
+    static const int16_t YES_X = PANEL_X + 22;
+    static const int16_t NO_X = PANEL_X + PANEL_W - 22 - CHOICE_W;
+    static const int16_t NOTICE_Y = 150;
+    static const int16_t NOTICE_H = 64;
+    static const unsigned long NOTICE_MS = 1800;
+
+    void panel(int16_t y, int16_t h) {
+      uint16_t paper = rgb565(250, 244, 222);
+      _tft->fillRoundRect(PANEL_X, y, PANEL_W, h, 10, paper);
+      _tft->drawRoundRect(PANEL_X, y, PANEL_W, h, 10, rgb565(110, 80, 50));
+      _tft->drawRoundRect(PANEL_X + 1, y + 1, PANEL_W - 2, h - 2, 9, rgb565(110, 80, 50));
+    }
+
+    void panelText(const char *text, int16_t y, uint16_t ink) {
+      _tft->setTextDatum(MC_DATUM);
+      _tft->setTextColor(ink, rgb565(250, 244, 222));
+      _tft->drawString(text, SCREENWIDTH / 2, y, 2);
+      _tft->setTextDatum(TL_DATUM);
+    }
+
+    void closeOverlay() {
+      confirmOpen = false;
+      noticeUntilMs = 0;
+      reconstructRegion(0, GROCERY_BAND_Y, SCREENWIDTH, GROCERY_BAND_H);
+      drawSelection();
+    }
+
+    void showNotEnoughCoins(int shortBy) {
+      char buf[28];
+      panel(NOTICE_Y, NOTICE_H);
+      panelText("Not enough coins!", NOTICE_Y + 20, rgb565(170, 50, 50));
+      snprintf(buf, sizeof(buf), "Need %d more. Play a game!", shortBy);
+      panelText(buf, NOTICE_Y + 44, rgb565(80, 60, 40));
+      noticeUntilMs = millis() + NOTICE_MS;
+    }
+
+    void openLeavePrompt() {
+      noticeUntilMs = 0;
+      confirmOpen = true;
+      confirmYes = true;
+      addSound(NOTE_E5, noteDurationMs(24, 900));
+      panel(PROMPT_Y, PROMPT_H);
+      panelText("Leave the shop?", PROMPT_Y + 26, rgb565(80, 60, 40));
+      drawChoices();
+    }
+
+    void drawChoices() {
+      choiceButton(YES_X, "Yes", confirmYes);
+      choiceButton(NO_X, "No", !confirmYes);
+    }
+
+    void choiceButton(int16_t x, const char *label, bool selected) {
+      uint16_t fill = selected ? rgb565(255, 200, 60) : rgb565(230, 220, 195);
+      uint16_t ink = selected ? rgb565(70, 40, 10) : rgb565(120, 105, 85);
+      _tft->fillRoundRect(x, CHOICE_Y, CHOICE_W, CHOICE_H, 8, fill);
+      _tft->drawRoundRect(x, CHOICE_Y, CHOICE_W, CHOICE_H, 8, rgb565(110, 80, 50));
+      _tft->setTextDatum(MC_DATUM);
+      _tft->setTextColor(ink, fill);
+      _tft->drawString(label, x + CHOICE_W / 2, CHOICE_Y + CHOICE_H / 2, 2);
+      _tft->setTextDatum(TL_DATUM);
+    }
+
+    // LEFT/RIGHT pick Yes or No and HOME confirms, or tap either choice directly.
+    void updateLeavePrompt(boolean isTouching, const GameInput &input,
+                           boolean *needChangeScene, int *nextSceneIndex) {
+      if (input.leftPressed || input.rightPressed) {
+        confirmYes = !confirmYes;
+        addSound(NOTE_E5, noteDurationMs(24, 900));
+        drawChoices();
+      }
+      int choice = -1;  // 1 = leave, 0 = stay
+      if (input.homePressed) {
+        choice = confirmYes ? 1 : 0;
+      } else if (isTouching && !wasTouching) {
+        uint16_t tx = 0, ty = 0;
+        if (getTouchPoint(_tft, &tx, &ty)) {
+          if (inRect(tx, ty, YES_X, CHOICE_Y, CHOICE_W, CHOICE_H)) {
+            choice = 1;
+          } else if (inRect(tx, ty, NO_X, CHOICE_Y, CHOICE_W, CHOICE_H)) {
+            choice = 0;
+          }
+        }
+      }
+      if (choice == 1) {
+        addSound(NOTE_G5, noteDurationMs(8, 800));
+        confirmOpen = false;
+        *needChangeScene = true;
+        *nextSceneIndex = SCENE_PET_TOTORO;
+      } else if (choice == 0) {
+        addSound(NOTE_C5, noteDurationMs(16, 800));
+        closeOverlay();
+      }
+    }
+
     int selIndex = 0;
     boolean wasTouching = false;
     unsigned long suppressTouchUntilMs = 0;
+    bool confirmOpen = false;
+    bool confirmYes = true;
+    unsigned long noticeUntilMs = 0;
 };
 
 #endif
