@@ -216,7 +216,7 @@ The home pet (`Scene_PetTotoro`) draws two avatars: the body, and an
 | `sit_side` | pose 7, facing left | idle, as a variant of `sit` |
 | `sleep` / `blink` | aliases of `sit` / `stand` | nothing — legacy slots that keep region indices 0-5 the same on both sheets |
 
-The face is chosen by happiness alone (`eyeVariantForHappiness`), in
+The face is chosen by happiness alone (`petEyeVariantForHappiness` in `src/PetLook.h`), in
 lower-inclusive bands: `<20` eye 4 (sad), `20-39` eye 1 (normal),
 `40-59` eye 3 (content), `60-79` eye 5 (excited), `>=80` eye 2 (happiest).
 

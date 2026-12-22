@@ -8,9 +8,7 @@
 #include "TouchInput.h"
 #include "PetTotoroState.h"
 #include "GameProgress.h"
-#include "SpriteSheet.h"
-#include "sprite_totoro_pet.h"
-#include "sprite_totoro_adult.h"
+#include "PetLook.h"
 
 // Read-only status screen reached from the pet's radial menu ("Info"). Laid out
 // like a handheld pet's profile page: a portrait card (Totoro wearing its current
@@ -19,8 +17,9 @@
 // cleanness. No numbers or labels on the meters; the icons carry the meaning.
 // Growth stage and care-XP are deliberately not shown - the pet grows from baby
 // to adult on its own and the numbers behind that are not something the player
-// acts on (the portrait simply shows whichever sheet the pet is on). It is a
-// static screen: everything is drawn once in initScene() and render() is a no-op
+// acts on (the portrait shows whatever PetLook the home screen draws, so it
+// follows stage-ups). It is a static screen drawn in initScene(), redrawn only
+// if the pet's look or mood changes while it is open; render() is a no-op
 // (per the project's static-screen guidance). Home or the Back button returns to
 // the pet's home.
 class Scene_Status : public GameScene {
@@ -51,6 +50,12 @@ class Scene_Status : public GameScene {
       }
 
       wasTouching = isTouching;
+
+      // Stats keep ticking while this screen is open (PetSim runs everywhere),
+      // so the face and badge can go stale.
+      if (portraitKey() != shownPortraitKey) {
+        draw();
+      }
     }
 
     void render() {
@@ -103,7 +108,7 @@ class Scene_Status : public GameScene {
 
     static const int16_t STAR_R = 12;
 
-    // Mood bands match eyeVariantForHappiness() in Scene_PetTotoro, so the badge
+    // Mood bands match petEyeVariantForHappiness() in PetLook.h, so the badge
     // and the face in the portrait always agree.
     static const uint8_t MOOD_COUNT = 5;
 
@@ -131,13 +136,19 @@ class Scene_Status : public GameScene {
       return 0;
     }
 
-    // Face strip index (as counted in the pose worksheets) for each mood band.
-    static uint8_t eyeVariantForBand(uint8_t band) {
-      static const uint8_t variants[MOOD_COUNT] = {3, 0, 2, 4, 1};
-      return variants[band];
+    uint32_t shownPortraitKey = 0;
+
+    // Everything the portrait and badge depend on, packed so update() can spot
+    // a change cheaply.
+    uint32_t portraitKey() {
+      PetLook look = currentPetLook();
+      return ((uint32_t)(uintptr_t)look.asset << 8) ^
+             ((uint32_t)moodBand(PetTotoroState::stats().happiness) << 1) ^
+             (PetTotoroState::isSick() ? 1u : 0u);
     }
 
     void draw() {
+      shownPortraitKey = portraitKey();
       drawBackground();
 
       drawPanel(CARD_X, CARD_Y, CARD_W, CARD_H);
@@ -195,48 +206,45 @@ class Scene_Status : public GameScene {
                      PORTRAIT_Y + PORTRAIT_H - 4 - PORTRAIT_GROUND_Y, ground);
       _tft->drawRoundRect(PORTRAIT_X, PORTRAIT_Y, PORTRAIT_W, PORTRAIT_H, 8, panelEdge());
 
-      const SpriteAsset *asset;
-      const SpriteSheetRegion *regions;
-      const uint8_t *eyeBase;
-      const uint8_t *eyeOffX;
-      const uint8_t *eyeOffY;
-      if (PetTotoroState::stage() == PET_STAGE_ADULT) {
-        asset = &sprite_totoro_adult;
-        regions = sprite_totoro_adultRegions;
-        eyeBase = sprite_totoro_adultEyeBase;
-        eyeOffX = sprite_totoro_adultEyeOffsetX;
-        eyeOffY = sprite_totoro_adultEyeOffsetY;
-      } else {
-        asset = &sprite_totoro_pet;
-        regions = sprite_totoro_petRegions;
-        eyeBase = sprite_totoro_petEyeBase;
-        eyeOffX = sprite_totoro_petEyeOffsetX;
-        eyeOffY = sprite_totoro_petEyeOffsetY;
-      }
+      PetLook look = currentPetLook();
+      const SpriteAsset *asset = look.asset;
       const uint8_t standRgn = 3;  // TOTORO_RGN_STAND in Scene_PetTotoro.h
-      SpriteSheetRegion body = SpriteSheet::readRegion(regions, standRgn);
-      uint8_t band = moodBand(PetTotoroState::stats().happiness);
+      SpriteSheetRegion body = SpriteSheet::readRegion(look.regions, standRgn);
+      uint8_t variant =
+          look.moodFace ? petEyeVariantForHappiness(PetTotoroState::stats().happiness) : 0;
       SpriteSheetRegion eye = SpriteSheet::readRegion(
-          regions, pgm_read_byte(&eyeBase[standRgn]) + eyeVariantForBand(band));
-      int16_t eyeX = pgm_read_byte(&eyeOffX[standRgn]);
-      int16_t eyeY = pgm_read_byte(&eyeOffY[standRgn]);
+          look.regions, pgm_read_byte(&look.eyeBase[standRgn]) + variant);
+      int16_t eyeX = pgm_read_byte(&look.eyeOffsetX[standRgn]);
+      int16_t eyeY = pgm_read_byte(&look.eyeOffsetY[standRgn]);
 
-      int16_t ox = PORTRAIT_X + (PORTRAIT_W - (int16_t)body.width) / 2;
-      int16_t oy = PORTRAIT_Y + PORTRAIT_H - 4 - (int16_t)body.height;
+      // Small sheets (the white baby is 40x54) are blown up by whole pixels to
+      // fill the frame, which keeps the pixel art crisp.
+      const int16_t fitW = PORTRAIT_W - 4;
+      const int16_t fitH = PORTRAIT_H - 4;
+      uint8_t scale = 1;
+      while ((int16_t)body.width * (scale + 1) <= fitW &&
+             (int16_t)body.height * (scale + 1) <= fitH) {
+        scale++;
+      }
+      int16_t w = (int16_t)body.width * scale;
+      int16_t h = (int16_t)body.height * scale;
+      if (w > SCREENWIDTH) return;
+      int16_t ox = PORTRAIT_X + (PORTRAIT_W - w) / 2;
+      int16_t oy = PORTRAIT_Y + PORTRAIT_H - 4 - h;
 
-      static uint16_t line[128];
-      uint16_t w = body.width;
-      if (w > 128) return;
-      for (uint16_t r = 0; r < body.height; r++) {
+      uint16_t *line = renderbuf[0];
+      for (int16_t r = 0; r < h; r++) {
         int16_t dy = oy + r;
+        int16_t sr = r / scale;
         uint16_t rowBg = dy >= PORTRAIT_GROUND_Y ? ground : frameFill;
-        for (uint16_t c = 0; c < w; c++) {
+        for (int16_t c = 0; c < w; c++) {
+          int16_t sc = c / scale;
           line[c] = rowBg;
-          if (spriteAssetMaskBit(asset, body.x + c, body.y + r)) {
-            line[c] = spriteAssetPixelRgb565(asset, body.x + c, body.y + r);
+          if (spriteAssetMaskBit(asset, body.x + sc, body.y + sr)) {
+            line[c] = spriteAssetPixelRgb565(asset, body.x + sc, body.y + sr);
           }
-          int16_t ex = (int16_t)c - eyeX;
-          int16_t ey = (int16_t)r - eyeY;
+          int16_t ex = sc - eyeX;
+          int16_t ey = sr - eyeY;
           if (ex >= 0 && ey >= 0 && ex < (int16_t)eye.width && ey < (int16_t)eye.height &&
               spriteAssetMaskBit(asset, eye.x + ex, eye.y + ey)) {
             line[c] = spriteAssetPixelRgb565(asset, eye.x + ex, eye.y + ey);
