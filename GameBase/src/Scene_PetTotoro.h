@@ -1822,7 +1822,7 @@ class Scene_PetTotoro : public GameScene {
         }
         int x = (int)p.avatar->x + p.frameW / 2 - 8 + (i ? 9 : -9) +
                 lroundf(3 * sinf(t * 0.012f));
-        int y = (int)p.avatar->y - 14 - (int)(t * 34 / PET_HEART_RISE_MS);
+        int y = (int)p.avatar->y + 2 - (int)(t * 30 / PET_HEART_RISE_MS);
         hearts[i].show(Heart, x, y);
       }
     }

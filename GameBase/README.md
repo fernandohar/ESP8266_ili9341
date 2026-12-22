@@ -9,7 +9,7 @@ launches seven mini-games plus a Settings screen with touch calibration.
 
 | Scene                      | What it is                                                                                                                                                           |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Home (Scene_PetTotoro)** | Home screen. Our pet, will walk around in the home screen.To start interaction, press "Home" button or tap Pet to launch menu                                       |
+| **Home (Scene_PetTotoro)** | Home screen. Our pet, will walk around in the home screen.Tap Totoro to get its attention, hold still on it to pat it, drag it to pick it up, or tap the grass to send it walking. Press "Home" to open the menu                                       |
 | **Acorn Catch**            | Catch falling acorns before Chu (the rival) grabs them; dodge falling soot; acorns speed up over time and the clock extends as you collect. Reach the target to win. |
 | **Tic-Tac-Toe** | Play as Cat Bus against Mei (CPU), or take turns locally on a wooden grid over the home forest. |
 | **Susuwatari Hunt**        | Tap soot sprites as they appear in timed rounds across five levels.                                                                                                  |
