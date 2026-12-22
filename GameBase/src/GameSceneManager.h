@@ -4,8 +4,7 @@
 #define UPDATES_PER_SECOND 20
 #define UPDATES_DT 1000 / UPDATES_PER_SECOND
 #define MAX_FRAMESKIP 5
-// The gesture-log build now registers 12 scenes, which exactly filled the old
-// ceiling of 12; appendScene() does not bounds-check, so keep headroom here.
+// Keep headroom for development scenes. appendScene() does not bounds-check.
 #define MAXSCENES 16
 
 //#define DEBUG_SCENEMANAGER

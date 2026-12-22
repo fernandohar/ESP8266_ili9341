@@ -5,6 +5,21 @@ flashing, wiring, and calibration, see [`README.md`](README.md).
 
 ---
 
+## Hardware flash layout
+
+Build with `pio run -e esp32-hw`. This environment and its derivatives
+use [max_app.csv](max_app.csv) on 4 MiB ESP32 boards. The single factory
+app starts at `0x10000` and has a budget of 4,128,768 bytes. Check the
+PlatformIO size report after adding assets. Keep graphics in PROGMEM.
+There is no SPIFFS, dual-slot OTA or flash core dump partition.
+
+Preserve NVS at `0x9000` (size `0x5000`) for `petsave` and `touchcal`.
+Before repartitioning, verify the current offsets and back up NVS outside
+the repo as described in [README.md](README.md#flash-layout-for-4-mib-hardware).
+Use `pio run -e esp32-hw -t upload` over USB without erasing flash.
+Verify startup and save retention after migration. Keep the simulator
+layout independent.
+
 ## 1. Asset pipeline — generating sprites & backgrounds
 
 All on-screen graphics are compiled into the firmware as **PROGMEM C headers**
@@ -28,6 +43,11 @@ python3 tools/sprite_converter.py assets/foo_idle.png assets/foo_walk.png \
   -o src/sprite_foo.h -n sprite_foo \
   --bpp 4 --layout horizontal --regions idle,walk
 ```
+
+Use `--row-rle --bpp 8` only for large backgrounds. Leave character and food
+sprites directly addressable. The encoder skips multi-region sheets, widths
+above 255 pixels and pixel arrays below 48 KiB. It requires at least 20%
+savings including row offsets. Check with `python3 tools/check_row_rle.py`.
 
 Browser UI with live preview: open
 [`tools/sprite_converter/index.html`](tools/sprite_converter/index.html).
@@ -138,7 +158,8 @@ drawBackgroundAsset(&acorn_catch_bg);   // one-time full repaint
 Tiled backgrounds can use `setBackgroundTileAsset(&grass_tile)` when converted.
 
 Already migrated in-tree (8-bit indexed): `sprite_totoro_baby.h`, `sprite_acorn.h`,
-`image_acorn_catch_bg.h`. Flash usage dropped ~85 KB vs the prior RGB565 versions.
+`image_acorn_catch_bg.h`, `image_pet_forest.h` (row RLE). Flash usage dropped
+~85 KB vs the prior RGB565 versions on those backgrounds.
 
 ### Purpose-built generators (wrap the core converter)
 
@@ -153,11 +174,14 @@ handling:
 | `generate_totoro_adult_sheet.py` | `assets/totoro_adult_worksheet.png` → `src/sprite_totoro_adult.h` | The converter to rerun after every hand edit. Reads the worksheet's fixed grid, upscales by `--scale`, and encodes. The reference shows a **single eye** on the side-facing poses, so the sheet carries both the pair and a single-eye cut of each expression and `EyeBase[]` says which to hang. Bodies are centred on their own cell rather than on the eye, which keeps the sheet ~30% narrower but means mirroring moves the socket — hence a per-pose `EyeOffsetX[]`, which the scene mirrors as `cellW - eyeW - offsetX`. |
 | `generate_soot_sheet.py` | `assets/soot_source.png` → `src/sprite_soot.h` | Finds sprite blobs and packs them into uniform 16px cells. |
 | `generate_soot_mole_sheet.py` | `assets/soot_mole_source.png` → `src/sprite_soot_mole.h` | Like `generate_soot_sheet.py` but the source has no real alpha and its blobs touch/overlap, so it labels connected regions, filters for plausible single-creature bbox size/aspect, and isolates each blob's own pixels (keeping enclosed eye-whites) before packing into 44px cells. Used for the Whack-a-Mole "mole". |
+| `generate_pet_forest_bg.py` | `assets/pet_meadow.png` → `src/image_pet_forest.h` | Shared 240×320 home forest for the pet hub, Tic-Tac-Toe, and Connect Four. Encodes as `SPRITE_RLE_8` (`--row-rle`); rows decode at draw time and `BackgroundCache` may cache 16-line spans in RAM. Rerun `check_row_rle.py` is invoked automatically. |
 | `generate_grass_tile.py` | `assets/tictactoe_bg_elements_source.png` → `src/image_grass_tile.h` | Crops a clean 50x50 grass patch and makes it seamless (offset+feather) for use as a *repeating* background tile - far smaller than a full-screen image. See "tiled backgrounds" below. |
-| `generate_ttt_grid.py` | `assets/tictactoe_bg_elements_source.png` → `src/sprite_ttt_grid.h` | Crops the wooden "#" grid and keys out its black background so it overlays as a transparent 210x210 Avatar over the tiled grass. |
-| `generate_catbus_bg.py` | `assets/catbus_cross_concept.png` → `src/image_catbus_cross_bg.h` + `src/sprite_catbus_soot.h` | The source is a two-panel concept sheet whose right panel is the real art, with the soot, Mei, direction arrows and a caption already drawn in. Lifts one soot out as its own sprite (largest non-dirt blob in a lane, which keeps the enclosed white eyes and rejects pebbles), then paints all of them back out of the board. Inpainting copies pixels from the same rows a fixed distance sideways - the board is horizontally stratified, so a shift always lands on matching material - with alpha-feathered edges. The score plate is a flat gradient (one clean column stretched across) and the caption sits on unstratified foliage (mirror-tiled). Pre-quantizes with median cut before encoding: `encode_sheet`'s own reduction is an O(n²) pairwise merge that never finishes on photographic art. |
+| `generate_descent.cjs` | `assets/descent_branches.png`, `assets/descent_grove.png` | Run with pngjs from GameBase. Encode both via `sprite_converter.py --bpp 4` with the `sprite_` prefix. Branch sheet rows match `ForestRun::Kind`. Regenerate PlayArt after art changes. |
+| `generate_ttt_grid.py` | `generate_ttt.cjs` → `src/sprite_ttt_grid.h` | Transparent 210×210 wooden grid over the home forest. Both Tic-Tac-Toe tools require Node with pngjs and the sprite converter. |
+| `generate_crossing.cjs` | Run `node tools/generate_crossing.cjs` from GameBase with `pngjs` available. This generates the road artwork, bus and shared gate layout. Rebuild with `python3 tools/sprite_converter.py assets/catbus_cross_bg_preview.png -o src/image_catbus_cross_bg.h -n catbus_cross_bg --bpp 8 --row-rle` and `python3 tools/sprite_converter.py assets/crossing_bus.png -o src/sprite_crossing_bus.h -n sprite_crossing_bus --bpp 4`. Repeat the latter command for each of `walls`, `flood`, `leaf`, `door`, and `express` in place of `bus`. |
+| `generate_catbus_bg.py` | Legacy concept extraction for the original soot sprite. The legacy board uses separate filenames. |
 | `generate_puzzle_image.py` | `assets/puzzle_totoro_source.png` → `src/image_puzzle_totoro.h` | The slide puzzle's picture. The poster and the 3x4 board are both 2:3, so it resizes to 168x252 with no crop - keeping the title text, which is one of the few landmarks that makes the bottom row placeable. Median-cuts to 256 colours before encoding for the same reason `generate_catbus_bg.py` does. The scene indexes the sheet by tile rather than through regions, so `TILE_W`/`TILE_H` here must stay equal to `PUZZLE_TILE_W`/`PUZZLE_TILE_H` in `src/Scene_SlidePuzzle.h` or every tile shifts. |
-| `generate_ttt_tokens.py` | `assets/ttt_mei_source.png` + `assets/ttt_catbus_source.png` → `src/sprite_ttt_tokens.h` | Crops a square around each character's face and applies a circular alpha mask + coloured ring, giving clean round game tokens (Mei = O, Cat Bus = X) that read over the grass board. Edit the per-token crop boxes/ring colours in `TOKENS`. |
+| `generate_ttt_tokens.py` | `generate_ttt.cjs` → `src/sprite_ttt_tokens.h` | 4-bit sheet with transparent 56×48 silhouettes (Mei = O, Cat Bus = X). |
 | `generate_digit_sheet.py` / `generate_letter_sheet.py` / `pack_digit_sheet.py` | procedural / source PNG → glyph headers | Lays out digit/letter glyphs into a sheet. |
 
 ### Typical workflow to add or replace an image
@@ -309,14 +333,6 @@ in a gapless grid that background is the neighbouring tiles. Don't "fix" such a
 scene by adding a `renderScene()` call — with hidden or stale avatar positions it
 will repaint over the board.
 
-`Scene_Klotski` paints on change too, and shows the other reason to: its board is
-**entirely primitives** — rounded rects with a bevel, and the goal block drawn as
-Totoro out of two triangles, an ellipse and four circles — so the whole game costs
-nothing in flash. Reach for procedural art whenever a board is flat colour and
-geometry; a converted PNG of the same board would cost tens of KB. The pieces are
-inset 2px inside their cells, which is what makes clearing a vacated cell safe:
-the neighbour pressed against it has no pixels inside the cleared rectangle.
-
 `Scene_ConnectFour` is the same shape again, and shows how far procedural art
 goes: a whole board plus two characters for ~0.4% of flash. The white Totoro is
 two triangles, two circles and a two-line smile; the soot sprite is a circle,
@@ -326,24 +342,10 @@ which was obvious in a mock and would have been obvious on the panel far later.
 Its falling piece animates by repainting one cell per scene tick, which is all a
 "drop" needs and stays inside the paint-on-change model.
 
-### Puzzles whose difficulty is a measurement, not a guess
+### Slide Puzzle difficulty
 
-Both puzzle scenes keep their difficulty constants honest with a solver in
-`tools/`, and neither number was arrived at by feel:
-
-- `tools/check_slide_puzzle.py` — mirrors the scene's scramble walk and solves
-  samples with IDA*, to set the shuffle depth per mode.
-- `tools/check_klotski.py` — exhaustively BFSes each shipped board and checks the
-  result against the `KLOTSKI_PAR_*` constants, failing with a non-zero exit if
-  they have drifted. It reads the layout art straight out of `Scene_Klotski.h`, so
-  editing a board and rerunning the tool is the whole re-tuning workflow. It also
-  enforces that every letter in the art is a solid rectangle — the scene infers a
-  piece's shape from the bounding box of its letter, so a ragged letter would
-  silently claim cells it does not own.
-
-The classic Klotski board comes out at 116 single-cell steps, which is the
-published figure for Hengdao Lima; that agreement is the cross-check that the
-solver, the layout art and the scene's move rules all mean the same thing.
+`tools/check_slide_puzzle.py` mirrors the scene's scramble walk and solves
+samples with IDA* to help set the shuffle depth per mode.
 
 ### Opponents whose strength is a measurement too
 
@@ -353,12 +355,9 @@ reports the head-to-head record between the shipped easy and hard settings plus
 the peak leaf evaluations per move, which is what decides whether a CPU turn fits
 in a scene tick. Two findings worth keeping:
 
-- **Do not port Tic-Tac-Toe's `AI_MISTAKE_CHANCE` to a connection game.** Making
-  the CPU randomly ignore its own rules works in Tic-Tac-Toe, where a blunder
-  usually only costs the draw. In Four in a Row a single slip hands over the game:
-  measured against a steady reference, one blunder in five dropped the CPU from 25
-  wins in 60 to 7, and one in three to a single win. Difficulty there is search
-  depth, and the CPU should never blunder on purpose.
+- Four in a Row deliberately allows occasional missed wins and blocks. Tune
+  the two mistake percentages in the scene and keep the checker in sync.
+  Apply randomness only after scoring legal columns at the root of the search.
 - **Prefer even search depths** with an evaluation scored after the side to move
   has played, or the leaf is always judged straight after the CPU's own move and
   the search reads as optimistic. Odd depths measurably underperformed the even

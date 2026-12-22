@@ -1,0 +1,153 @@
+{
+  "walk": [
+    {
+      "eye_x": 29,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 29,
+      "eye_y": 29,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 29,
+      "eye_y": 27,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 29,
+      "eye_y": 26,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 29,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 27,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 26,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    }
+  ],
+  "jump": [
+    {
+      "eye_x": 28,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 650,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 31,
+      "blink": false,
+      "duration_ms": 90,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 29,
+      "eye_y": 34,
+      "blink": true,
+      "duration_ms": 120,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 25,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 27,
+      "eye_y": 22,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 9
+    },
+    {
+      "eye_x": 27,
+      "eye_y": 24,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 16
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 27,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 20
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 21
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 19
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 26,
+      "blink": false,
+      "duration_ms": 60,
+      "lift_px": 12
+    },
+    {
+      "eye_x": 29,
+      "eye_y": 32,
+      "blink": true,
+      "duration_ms": 90,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 30,
+      "blink": false,
+      "duration_ms": 100,
+      "lift_px": 0
+    },
+    {
+      "eye_x": 28,
+      "eye_y": 28,
+      "blink": false,
+      "duration_ms": 450,
+      "lift_px": 0
+    }
+  ]
+}

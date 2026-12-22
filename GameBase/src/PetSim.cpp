@@ -30,8 +30,8 @@ void PetSim::statusUpdateTick() {
     return;
   }
 
-  const bool isBaby = (PetTotoroState::stage() == PET_STAGE_BABY);
-  const float hungerDecay = isBaby ? PET_BABY_HUNGER_DECAY_PER_MIN : PET_ADULT_HUNGER_DECAY_PER_MIN;
+  const bool isGrowing = (PetTotoroState::stage() != PET_STAGE_ADULT);
+  const float hungerDecay = isGrowing ? PET_BABY_HUNGER_DECAY_PER_MIN : PET_ADULT_HUNGER_DECAY_PER_MIN;
 
   applyNegativeFloat(hungerDecay, PetTotoroState::hungerDecayAccum(),
                      PetTotoroState::adjustHunger);
