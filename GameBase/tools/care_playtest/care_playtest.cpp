@@ -160,7 +160,7 @@ struct Run {
     PetTotoroState::adjustHunger(f.hunger);
     PetTotoroState::adjustHappiness(f.happiness);
     PetTotoroState::addCareXP(4);
-    if (f.hunger >= PET_SOOT_MEAL_HUNGER) {
+    if (f.hunger > 0) {
       mealSootMin = minute + rand(PET_SOOT_AFTER_MEAL_MIN_MS / 60000, PET_SOOT_AFTER_MEAL_MAX_MS / 60000);
     }
     meals++;

@@ -36,17 +36,18 @@
 // and straighten the curve back out.
 #define PET_NEED_HAPPY_RATE (PET_HAPPINESS_DECAY_RATE / 6.0f)
 
-// Soot (the mess Totoro leaves, swept away with the Clean menu's broom) only appears while the
-// meadow is on screen: one every 15-25 min, plus one a minute or two after a
-// proper meal. Each soot costs a pip of cleanness, so the four that can lie
-// around at once make the pet dirty and unhappy.
+// Soot (the mess Totoro leaves, swept away with the Clean menu's broom) only
+// appears while the meadow is on screen: the first a few minutes after power-on,
+// then one every 15-25 min, plus one Totoro drops a minute or two after any
+// meal. Each soot costs a pip of cleanness, so the four that can lie around at
+// once make the pet dirty and unhappy.
 #define PET_SOOT_MAX_ON_GROUND 4
 #define PET_SOOT_SPAWN_MIN_MS (15UL * 60000UL)
 #define PET_SOOT_SPAWN_MAX_MS (25UL * 60000UL)
 #define PET_SOOT_AFTER_MEAL_MIN_MS 60000UL
 #define PET_SOOT_AFTER_MEAL_MAX_MS 120000UL
-// Snacks below this much hunger (the free Yam) don't produce soot.
-#define PET_SOOT_MEAL_HUNGER 10
+#define PET_SOOT_FIRST_MIN_MS (2UL * 60000UL)
+#define PET_SOOT_FIRST_MAX_MS (4UL * 60000UL)
 
 // A newly adopted pet starts part-way down, so the first meal and the first
 // pats visibly lift its face instead of being swallowed by the 100 cap.

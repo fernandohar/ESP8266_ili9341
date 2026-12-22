@@ -550,7 +550,10 @@ class Scene_PetTotoro : public GameScene {
       unhappySinceMs = 0;
       // The soot clock keeps running through games and the shop; a deadline that
       // passed while away starts a fresh wait instead of dropping soot on arrival.
-      if (nextSootSpawnMs == 0 || (long)(millis() - nextSootSpawnMs) >= 0) {
+      if (nextSootSpawnMs == 0) {
+        nextSootSpawnMs = millis() + PET_SOOT_FIRST_MIN_MS +
+                          (unsigned long)random(0, PET_SOOT_FIRST_MAX_MS - PET_SOOT_FIRST_MIN_MS);
+      } else if ((long)(millis() - nextSootSpawnMs) >= 0) {
         scheduleSoot(millis());
       }
       mealSootAtMs = 0;
@@ -1409,7 +1412,7 @@ class Scene_PetTotoro : public GameScene {
       }
 
       PetTotoroState::adjustHunger(mealHunger);
-      if (mealHunger >= PET_SOOT_MEAL_HUNGER) {
+      if (mealHunger > 0) {
         mealSootAtMs = now + PET_SOOT_AFTER_MEAL_MIN_MS +
                        (unsigned long)random(0, PET_SOOT_AFTER_MEAL_MAX_MS - PET_SOOT_AFTER_MEAL_MIN_MS);
       }
@@ -1607,7 +1610,7 @@ class Scene_PetTotoro : public GameScene {
       }
       if (mealSootAtMs != 0 && (long)(now - mealSootAtMs) >= 0) {
         mealSootAtMs = 0;
-        spawnSoot();
+        spawnSoot(true);
       }
       if ((long)(now - nextSootSpawnMs) >= 0) {
         scheduleSoot(now);
@@ -1632,7 +1635,28 @@ class Scene_PetTotoro : public GameScene {
       }
     }
 
-    void spawnSoot() {
+    // A soot "pooped out" lands just behind Totoro, on whichever side has room.
+    bool pickSootBesidePet(int16_t *x, int16_t *y) {
+      if (p.avatar == NULL) {
+        return false;
+      }
+      int16_t behind = p.avatar->x - PET_SOOT_SIZE + 4;
+      int16_t ahead = p.avatar->x + p.avatar->width - 4;
+      int16_t sx = behind >= PET_WALK_MIN_X ? behind : ahead;
+      if (sx + PET_SOOT_SIZE > PET_WALK_MAX_X) {
+        return false;
+      }
+      for (int i = 0; i < MAX_SOOT; i++) {
+        if (sootSlots[i].active && abs((int)sootSlots[i].x - sx) < PET_SOOT_SPACING) {
+          return false;
+        }
+      }
+      *x = sx;
+      *y = PET_GROUND_Y - PET_SOOT_SIZE - random(0, PET_SOOT_GROUND_JITTER / 2);
+      return true;
+    }
+
+    void spawnSoot(bool fromPet = false) {
       for (int i = 0; i < MAX_SOOT; i++) {
         if (sootSlots[i].active) {
           continue;
@@ -1640,7 +1664,13 @@ class Scene_PetTotoro : public GameScene {
 
         int variant = random(0, PET_SOOT_VARIANT_COUNT);
         int16_t spawnX = 0, spawnY = 0;
-        pickSootSpot(&spawnX, &spawnY);
+        if (!fromPet || !pickSootBesidePet(&spawnX, &spawnY)) {
+          pickSootSpot(&spawnX, &spawnY);
+        }
+        if (fromPet) {
+          addSound(NOTE_G4, noteDurationMs(16, 700));  // plop
+          addSound(NOTE_C4, noteDurationMs(16, 700));
+        }
 
         SpriteSheet sheet(sprite_soot, sprite_sootMask, SPRITE_SOOT_WIDTH, SPRITE_SOOT_HEIGHT);
         sheet.applyRegion(sootSlots[i].avatar, SpriteSheet::readRegion(sprite_sootRegions, variant));
