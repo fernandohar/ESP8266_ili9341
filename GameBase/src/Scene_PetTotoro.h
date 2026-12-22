@@ -85,17 +85,26 @@ extern bool previewWhitePet;
 #define PET_EAT_FINAL_MS 550    // time on the "eaten" frame
 #define PET_EAT_CARE_XP 4
 
-// --- Carousel action menu (opens when you tap Totoro) ---
+// --- Carousel action menu (opens on Home; gesture builds also open it on a hold) ---
 
 // Generous padding around the sprite so small stages are still easy to tap.
 #define PET_TAP_PADDING 12
 
 // --- Picking Totoro up and dragging it around ---
 // A press on the pet is only a drag once the finger has travelled this far; anything
-// shorter is still a tap and opens the carousel menu on release. Gesture builds ignore
-// this and use the hold below instead, since a tap there is a poke and a stroke across
-// the pet has to stay available to the classifier.
+// shorter is a tap (Totoro looks at you) or, held long enough, a pat. Gesture builds
+// ignore this and use the hold below instead, since a tap there is a poke and a stroke
+// across the pet has to stay available to the classifier.
 #define PET_DRAG_THRESHOLD 6
+
+// --- Direct touch (builds without the gesture model) ---
+// Holding still on Totoro this long pats it: hearts, a wiggle, and the same
+// happiness as Pet in the menu. Fires while the finger is still down.
+#define PET_PAT_HOLD_MS 450
+// Taps above this line are on the tree and sky, not on floor Totoro can walk to.
+#define PET_FLOOR_TAP_MIN_Y 150
+// Hearts float up from Totoro's head for this long after a pat.
+#define PET_HEART_RISE_MS 1200
 // How high it can be lifted, and how fast it drops back when let go mid-air.
 #define PET_DRAG_MIN_Y 60
 #define PET_DROP_SPEED 7.0f
@@ -350,6 +359,12 @@ class Scene_PetTotoro : public GameScene {
 #endif
             dropAcorn(now);
           }
+#if !defined(TINYML_GESTURE_INFERENCE)
+          else if (touchY >= PET_FLOOR_TAP_MIN_Y && pets[0].avatar != NULL) {
+            endGather(now);
+            walkTo((int16_t)touchX - (int16_t)(pets[0].avatar->width / 2), now, false);
+          }
+#endif
         }
       } else if (petPressed && havePoint) {
 #if defined(TINYML_GESTURE_INFERENCE)
@@ -374,6 +389,14 @@ class Scene_PetTotoro : public GameScene {
           wasTouching = isTouching;
           return;
         }
+#else
+        if (!dragging && (now - pressStartMs) >= PET_PAT_HOLD_MS) {
+          // Consume the press so lifting the finger is not also read as a tap.
+          petPressed = false;
+          patPet(now);
+          wasTouching = isTouching;
+          return;
+        }
 #endif
         updateDrag(touchX, touchY);
       } else if (petPressed && !isTouching) {
@@ -387,9 +410,7 @@ class Scene_PetTotoro : public GameScene {
           // Totoro's attention, two get a greeting. Acting here would fire first and
           // every time, so the release does nothing but let go.
 #else
-          openMenu();  // pressed and let go without moving: still a tap
-          wasTouching = isTouching;
-          return;
+          petAttention(now, pressStartX);
 #endif
         }
       }
@@ -619,17 +640,19 @@ class Scene_PetTotoro : public GameScene {
     bool walkTargetRight = false;
     int16_t walkTargetX = 0;
 
+    // When the current press on the pet began; a long enough still press is a hold.
+    unsigned long pressStartMs = 0;
+
 #if defined(TINYML_GESTURE_INFERENCE)
     // Which tap was already reacted to on lift, so the same tap arriving again as a
     // closed episode is recognised and ignored.
     bool havePreviewActed = false;
     unsigned long previewActedStartMs = 0;
 
-    // How long this press has lasted and how far it has wandered, measured from the
-    // scene's own touch reads rather than from TouchSampler. The menu hangs off these,
-    // and it must not be possible to lose it to a press too light for the fast
-    // sampler's engage threshold - which would leave the pet with no menu at all.
-    unsigned long pressStartMs = 0;
+    // How far this press has wandered, measured from the scene's own touch reads
+    // rather than from TouchSampler. The menu hangs off this and pressStartMs, and it
+    // must not be possible to lose it to a press too light for the fast sampler's
+    // engage threshold - which would leave the pet with no menu at all.
     float pressTravelPx = 0.0f;
     int16_t pressLastX = 0;
     int16_t pressLastY = 0;
@@ -937,6 +960,8 @@ class Scene_PetTotoro : public GameScene {
       gather = Waiting;
       addMeadowSprite(butterfly);
       for (auto &leaf : leaves) addMeadowSprite(leaf);
+      for (auto &h : hearts) addMeadowSprite(h);
+      heartsShowing = false;
       if (white()) {
         // Keep the nut above the short hands, just like the food layer.
         gatherHands = SpriteSheet(&meadow_motion).createAvatar(0, 0, 16*Hidden, 0, 16, 11);
@@ -1065,6 +1090,7 @@ class Scene_PetTotoro : public GameScene {
         leaves[i].actor->setFlipX(cosf(15*t) < 0);
         leaves[i].show(Leaf, lx, ly);
       }
+      animateHearts(now);
     }
 
     void dropAcorn(uint32_t now) {
@@ -1613,8 +1639,8 @@ class Scene_PetTotoro : public GameScene {
       petPressed = true;
       dragging = false;
       dragReleaseTicks = 0;
-#if defined(TINYML_GESTURE_INFERENCE)
       pressStartMs = millis();
+#if defined(TINYML_GESTURE_INFERENCE)
       pressTravelPx = 0.0f;
       pressLastX = (int16_t)touchX;
       pressLastY = (int16_t)touchY;
@@ -1717,9 +1743,7 @@ class Scene_PetTotoro : public GameScene {
       restPose(p, now);
     }
 
-#if defined(TINYML_GESTURE_INFERENCE)
-
-    // ---- Gesture-driven behaviour -------------------------------------------
+    // ---- Touch-driven behaviour ---------------------------------------------
 
     // Hold one pose for a while instead of the usual random cycling. Expressed as
     // a pose deadline rather than a separate "commanded" flag so that hunger and
@@ -1753,12 +1777,55 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
       commandPose(now, TOTORO_POSE_STAND, TOTORO_RGN_STAND, PET_ATTENTION_HOLD_MS);
-      setMirrored(p, towardX > (int16_t)(p.avatar->x + p.avatar->width / 2));
+      // The white sheet is drawn facing right, the others facing left.
+      const bool right = towardX > (int16_t)(p.avatar->x + p.avatar->width / 2);
+      setMirrored(p, white() ? !right : right);
       addSound(NOTE_E5, noteDurationMs(20, 900));
       addSound(NOTE_A5, noteDurationMs(20, 900));
     }
 
-#endif
+    // Held still on Totoro: a pat. Once the petting session is used up it turns
+    // its back instead, so a refused pat never looks like a successful one.
+    void patPet(unsigned long now) {
+      endGather(now);
+      if (petSession <= 0) {
+        doPet();  // just the refusal blip
+        commandPose(now, TOTORO_POSE_SIT,
+                    white() ? TOTORO_RGN_SIT : TOTORO_RGN_SIT_SIDE, PET_ATTENTION_HOLD_MS);
+        return;
+      }
+      doPet();
+      commandPose(now, TOTORO_POSE_DANCE, TOTORO_RGN_DANCE, PET_PETTED_HOLD_MS);
+      heartsSince = now;
+      heartsShowing = true;
+    }
+
+    MeadowSprite hearts[2];
+    unsigned long heartsSince = 0;
+    bool heartsShowing = false;
+
+    // Two hearts rise from Totoro's head, the second a beat behind the first.
+    void animateHearts(unsigned long now) {
+      if (!heartsShowing) return;
+      const Pet &p = pets[0];
+      unsigned long age = now - heartsSince;
+      if (p.avatar == NULL || age >= PET_HEART_RISE_MS + 300) {
+        for (auto &h : hearts) h.hide();
+        heartsShowing = false;
+        return;
+      }
+      for (int i = 0; i < 2; ++i) {
+        long t = (long)age - i * 300;
+        if (t < 0 || t >= PET_HEART_RISE_MS) {
+          hearts[i].hide();
+          continue;
+        }
+        int x = (int)p.avatar->x + p.frameW / 2 - 8 + (i ? 9 : -9) +
+                lroundf(3 * sinf(t * 0.012f));
+        int y = (int)p.avatar->y - 14 - (int)(t * 34 / PET_HEART_RISE_MS);
+        hearts[i].show(Heart, x, y);
+      }
+    }
 
     // Walk to a spot and stop there.
     void walkTo(int16_t destX, unsigned long now, bool flee, bool idle = false) {
