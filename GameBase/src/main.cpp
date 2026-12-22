@@ -25,6 +25,7 @@
 #include "Scene_SlidePuzzle.h"
 #include "Scene_ConnectFour.h"
 #include "Scene_ForestDescent.h"
+#include "Scene_InitialSetup.h"
 #if defined(TINYML_GESTURE_LOG)
 #include "Scene_GestureCapture.h"
 #endif
@@ -326,11 +327,17 @@ void setup() {
   manager->appendScene(new Scene_SlidePuzzle(tft));         // 9 - Slide Puzzle
   manager->appendScene(new Scene_ConnectFour(tft));         // 10 - Four in a Row
   manager->appendScene(new Scene_ForestDescent(tft));       // 11 - Forest Descent
+  manager->appendScene(new Scene_InitialSetup(tft));        // 12 - Initial setup
 #if defined(TINYML_GESTURE_LOG)
-  manager->appendScene(new Scene_GestureCapture(tft));      // 12 - Gesture capture
+  manager->appendScene(new Scene_GestureCapture(tft));      // 13 - Gesture capture
 #endif
 
-  manager->startScene(SCENE_PET_TOTORO);
+  // Ask for the date and time after a factory reset (nothing saved yet) and
+  // whenever the clock has nothing to read it from. Without an RTC that is
+  // every boot, prefilled with the last saved time; with a running RTC it is
+  // only after a factory reset or after the RTC itself lost power.
+  bool needClockSetup = !PetClock::isSet() || PetSave::savedClockEpoch() == 0;
+  manager->startScene(needClockSetup ? SCENE_INITIAL_SETUP : SCENE_PET_TOTORO);
 
   Serial.println("Start up Completed");
 #if !defined(WOKWI_CAP_TOUCH)

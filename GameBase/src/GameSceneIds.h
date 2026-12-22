@@ -17,9 +17,11 @@
 #define SCENE_SLIDE_PUZZLE 9
 #define SCENE_CONNECT_FOUR 10
 #define SCENE_FOREST_DESCENT 11
+// Date & time entry, shown at boot while the clock is not set.
+#define SCENE_INITIAL_SETUP 12
 // Dev-only labelled gesture capture, registered only in the TINYML_GESTURE_LOG
 // build and reachable from Settings. Always appended last, so it keeps the
 // highest index.
-#define SCENE_GESTURE_CAPTURE 12
+#define SCENE_GESTURE_CAPTURE 13
 
 #endif
