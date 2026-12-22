@@ -163,10 +163,12 @@ extern bool previewWhitePet;
 // No sprite reaches this band (leaves start at y 75, a carried Totoro stops at
 // PET_DRAG_MIN_Y), so renderScene() never paints over the digits.
 #define PET_CLOCK_BAND_H 74
-#define PET_CLOCK_DATE_TOP 5
-#define PET_CLOCK_DATE_H 15
-#define PET_CLOCK_TIME_TOP 27
-#define PET_CLOCK_TIME_H 43
+// Date outline + shadow end at row 20 and the time outline starts at row 26,
+// leaving a clear gap between the two lines.
+#define PET_CLOCK_DATE_TOP 3
+#define PET_CLOCK_DATE_H 13
+#define PET_CLOCK_TIME_TOP 29
+#define PET_CLOCK_TIME_H 41
 #define PET_CLOCK_MAX_W 216
 // Toasts and the sick banner sit just below the clock rather than over it.
 #define PET_BANNER_Y (PET_CLOCK_BAND_H + 4)
