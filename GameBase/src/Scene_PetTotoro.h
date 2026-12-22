@@ -1637,6 +1637,7 @@ class Scene_PetTotoro : public GameScene {
 
     // A soot "pooped out" lands just behind Totoro, on whichever side has room.
     bool pickSootBesidePet(int16_t *x, int16_t *y) {
+      const Pet &p = pets[0];
       if (p.avatar == NULL) {
         return false;
       }
