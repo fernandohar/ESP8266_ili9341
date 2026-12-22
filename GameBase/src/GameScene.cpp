@@ -225,6 +225,50 @@ void GameScene :: drawBackground(const uint16_t* bitmap, uint16_t imageWidth, ui
   }
 }
 
+void GameScene :: renderRegion(int16_t x, int16_t y, int16_t w, int16_t h) {
+  if (x < 0) { w += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x + w > SCREENWIDTH) w = SCREENWIDTH - x;
+  if (y + h > SCREENHEIGHT) h = SCREENHEIGHT - y;
+  if (w <= 0 || h <= 0) return;
+
+  Avatar* layers[MAX_AVATAR];
+  int numLayers = 0;
+  for (int i = 0; i < numAvatar; ++i) {
+    Avatar* a = avatars[i];
+    if (a == NULL || a->x + a->width <= x || a->x >= x + w ||
+        a->y + a->height <= y || a->y >= y + h) {
+      continue;
+    }
+    layers[numLayers++] = a;
+  }
+
+  _tft->endWrite();
+  _tft->startWrite();
+  _tft->setAddrWindow(x, y, w, h);
+  int8_t bufIdx = 0;
+  for (int16_t row = y; row < y + h; ++row) {
+    uint16_t *line = &renderbuf[bufIdx][0];
+    drawBg2Buffer((uint16_t)x, (uint16_t)row, (uint16_t)w, line);
+    for (int k = 0; k < numLayers; ++k) {
+      Avatar* a = layers[k];
+      int16_t bitmapY = row - (int16_t)a->y;
+      if (bitmapY < 0 || bitmapY >= a->height) continue;
+      int16_t aMinX = (int16_t)a->x;
+      int16_t aMaxX = (int16_t)(a->x + a->width - 1);
+      int16_t start = x > aMinX ? x : aMinX;
+      int16_t end = (x + w - 1) < aMaxX ? (x + w - 1) : aMaxX;
+      if (end < start) continue;
+      drawAvatar2Buffer(a, &line[start - x], (uint16_t)bitmapY, (uint16_t)(end - start + 1),
+                        (uint16_t)(start - aMinX));
+    }
+    overlayRow((uint16_t)x, (uint16_t)row, (uint16_t)w, line);
+    _tft->pushPixels(line, w);
+    bufIdx = 1 - bufIdx;
+  }
+  _tft->endWrite();
+}
+
 void GameScene :: renderFullScreen() {
   Avatar* layerAvatars[MAX_AVATAR];
   int numLayers = 0;
@@ -270,6 +314,7 @@ void GameScene :: renderFullScreen() {
         drawAvatar2Buffer(toRender, destPtr, bitmapY, (uint16_t)(endX - startX));
       }
     }
+    overlayRow(0, y, SCREENWIDTH, &renderbuf[bufIdx][0]);
 
     _tft->pushPixels(&renderbuf[bufIdx][0], SCREENWIDTH);
     bufIdx = 1 - bufIdx;
@@ -719,6 +764,7 @@ void GameScene  :: renderScene(boolean refreshBackground) {
                 }
               }
 
+              overlayRow((uint16_t)spanMinx, (uint16_t)screenY, spanWidth, &renderbuf[bufIdx][0]);
               _tft->pushPixels(&renderbuf[bufIdx][0], min(spanWidth, SCREENWIDTH));
               bufIdx = 1 - bufIdx;
             }

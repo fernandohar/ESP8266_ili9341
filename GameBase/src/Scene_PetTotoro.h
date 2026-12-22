@@ -343,6 +343,7 @@ class Scene_PetTotoro : public GameScene {
       if (speechUntilMs != 0 && now >= speechUntilMs) {
         speechUntilMs = 0;
         speechText[0] = '\0';
+        freeSpeechBubble();
         repaintRoom();
       }
 
@@ -512,15 +513,36 @@ class Scene_PetTotoro : public GameScene {
       if (PetTotoroState::isSick()) {
         drawSickBanner();
       }
-      if (speechUntilMs != 0) {
-        drawSpeechBubble();  // keep it on top of the pet, butterfly and broom
-      }
       updateSkyPeriod();
       drawClock(false);
     }
 
     void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) override {
       ForestSky::decorateRow(x, y, width, destPtr);
+    }
+
+    // The clock and the speech bubble ride on top of every repaint, so the
+    // pet, the butterfly or a meadow actor passing under them never wipes or
+    // flickers them. Both stay off the menu and play picker screens.
+    void overlayRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) override {
+      if (menuOpen || playOpen) {
+        return;
+      }
+      if (y < PET_CLOCK_BAND_H && clockShownMinute >= 0) {
+        blendClockRow(x, y, width, destPtr);
+      }
+      if (speechSprite != NULL && y >= speechY && y < speechY + speechSprite->height() &&
+          x < speechX + speechSprite->width() && x + width > speechX) {
+        int16_t from = x > speechX ? x : speechX;
+        int16_t to = x + width < speechX + speechSprite->width() ? x + width
+                                                                 : speechX + speechSprite->width();
+        for (int16_t px = from; px < to; ++px) {
+          uint16_t idx = speechSprite->readPixelValue(px - speechX, y - speechY);
+          if (idx != SPEECH_CLEAR && idx < 4) {
+            destPtr[px - x] = speechPalette[idx];
+          }
+        }
+      }
     }
 
     void initScene() {
@@ -552,6 +574,7 @@ class Scene_PetTotoro : public GameScene {
       rewardToastUntilMs = 0;
       speechUntilMs = 0;
       speechText[0] = '\0';
+      freeSpeechBubble();
 
       // TEMP(anniversary): keep Totoro alive & at home no matter its saved state.
       PetTotoroState::setLife(PET_LIFE_ALIVE);
@@ -765,6 +788,13 @@ class Scene_PetTotoro : public GameScene {
     // Anniversary love note shown in a speech bubble when Totoro is petted.
     char speechText[40] = {0};
     unsigned long speechUntilMs = 0;
+    // The bubble is pre-drawn once into a small 4-bit sprite that overlayRow()
+    // stamps over every repaint; palette index SPEECH_CLEAR is see-through.
+    TFT_eSprite *speechSprite = NULL;
+    int16_t speechX = 0;
+    int16_t speechY = 0;
+    static const uint8_t SPEECH_CLEAR = 0;
+    uint16_t speechPalette[4] = {0, 0, 0, 0};
 
     unsigned long nextSootSpawnMs = 0;
     unsigned long mealSootAtMs = 0;  // 0 = no meal waiting to come out
@@ -2637,10 +2667,27 @@ class Scene_PetTotoro : public GameScene {
     // Puts a line in the bubble and draws it. Callers pick their own sounds so a
     // greeting and a love note still sound different.
     void showSpeech(const char *msg) {
+      if (speechSprite != NULL) {
+        int16_t oldX = speechX, oldY = speechY;
+        int16_t oldW = speechSprite->width(), oldH = speechSprite->height();
+        freeSpeechBubble();
+        renderRegion(oldX, oldY, oldW, oldH);
+      }
       strncpy(speechText, msg, sizeof(speechText) - 1);
       speechText[sizeof(speechText) - 1] = '\0';
       speechUntilMs = millis() + PET_SPEECH_HOLD_MS;
-      drawSpeechBubble();
+      buildSpeechBubble();
+      if (speechSprite != NULL) {
+        renderRegion(speechX, speechY, speechSprite->width(), speechSprite->height());
+      }
+    }
+
+    void freeSpeechBubble() {
+      if (speechSprite != NULL) {
+        speechSprite->deleteSprite();
+        delete speechSprite;
+        speechSprite = NULL;
+      }
     }
 
     void showLoveMessage() {
@@ -2668,13 +2715,15 @@ class Scene_PetTotoro : public GameScene {
     // A rounded speech bubble with a little downward tail, floated above the pet.
     // Wraps onto a second line when one line would be wider than the screen, which
     // is what lets a greeting be a whole sentence instead of two words.
-    void drawSpeechBubble() {
+    void buildSpeechBubble() {
+      freeSpeechBubble();
       if (speechText[0] == '\0') {
         return;
       }
-      uint16_t paper = rgb565(255, 255, 255);
-      uint16_t border = rgb565(70, 74, 70);
-      uint16_t ink = rgb565(210, 60, 110);
+      enum { CLEAR = SPEECH_CLEAR, PAPER = 1, BORDER = 2, INK = 3 };
+      speechPalette[PAPER] = rgb565(255, 255, 255);
+      speechPalette[BORDER] = rgb565(70, 74, 70);
+      speechPalette[INK] = rgb565(210, 60, 110);
 
       const int16_t maxBw = SCREENWIDTH - 16;
       char line1[sizeof(speechText)];
@@ -2691,28 +2740,35 @@ class Scene_PetTotoro : public GameScene {
       if (bw < 90) bw = 90;
       const int16_t lineH = 18;
       int16_t bh = (line2[0] != '\0') ? (34 + lineH) : 34;
-      int16_t bx = (SCREENWIDTH - bw) / 2;
+      speechX = (SCREENWIDTH - bw) / 2;
       // Grow upward, so the tail stays pinned just above Totoro's head.
-      int16_t by = 184 - bh;
+      speechY = 184 - bh;
 
-      _tft->fillRoundRect(bx, by, bw, bh, 8, paper);
-      _tft->drawRoundRect(bx, by, bw, bh, 8, border);
-      // Tail pointing down toward Totoro.
-      int16_t tailCx = SCREENWIDTH / 2;
-      _tft->fillTriangle(tailCx - 7, by + bh - 1, tailCx + 7, by + bh - 1,
-                         tailCx, by + bh + 11, paper);
-      _tft->drawLine(tailCx - 7, by + bh - 1, tailCx, by + bh + 11, border);
-      _tft->drawLine(tailCx + 7, by + bh - 1, tailCx, by + bh + 11, border);
-
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(ink, paper);
-      if (line2[0] == '\0') {
-        _tft->drawString(line1, SCREENWIDTH / 2, by + bh / 2, 2);
-      } else {
-        _tft->drawString(line1, SCREENWIDTH / 2, by + bh / 2 - lineH / 2, 2);
-        _tft->drawString(line2, SCREENWIDTH / 2, by + bh / 2 + lineH / 2, 2);
+      speechSprite = new TFT_eSprite(_tft);
+      speechSprite->setColorDepth(4);
+      if (speechSprite->createSprite(bw, bh + 12) == NULL) {
+        delete speechSprite;
+        speechSprite = NULL;
+        return;
       }
-      _tft->setTextDatum(TL_DATUM);
+      TFT_eSprite &b = *speechSprite;
+      b.fillSprite(CLEAR);
+      b.fillRoundRect(0, 0, bw, bh, 8, PAPER);
+      b.drawRoundRect(0, 0, bw, bh, 8, BORDER);
+      // Tail pointing down toward Totoro.
+      int16_t tailCx = SCREENWIDTH / 2 - speechX;
+      b.fillTriangle(tailCx - 7, bh - 1, tailCx + 7, bh - 1, tailCx, bh + 11, PAPER);
+      b.drawLine(tailCx - 7, bh - 1, tailCx, bh + 11, BORDER);
+      b.drawLine(tailCx + 7, bh - 1, tailCx, bh + 11, BORDER);
+
+      b.setTextDatum(MC_DATUM);
+      b.setTextColor(INK, PAPER);
+      if (line2[0] == '\0') {
+        b.drawString(line1, tailCx, bh / 2, 2);
+      } else {
+        b.drawString(line1, tailCx, bh / 2 - lineH / 2, 2);
+        b.drawString(line2, tailCx, bh / 2 + lineH / 2, 2);
+      }
     }
 
     // Breaks speechText at the word boundary that leaves the two halves most even,
@@ -2926,35 +2982,38 @@ class Scene_PetTotoro : public GameScene {
       snprintf(dateText + len, sizeof(dateText) - len, "  %s", t.hour < 12 ? "AM" : "PM");
 #endif
 
-      // Per pixel: outline coverage in the high nibble, fill in the low one.
-      static uint8_t cover[PET_CLOCK_BAND_H][SCREENWIDTH];
-      memset(cover, 0, sizeof(cover));
+      uint8_t (*cover)[SCREENWIDTH] = clockCover();
+      memset(cover, 0, PET_CLOCK_BAND_H * SCREENWIDTH);
       stampClockText(cover, clockDateFont, dateText, PET_CLOCK_DATE_TOP);
       stampClockText(cover, clockTimeFont, timeText, PET_CLOCK_TIME_TOP);
+      renderRegion(0, 0, SCREENWIDTH, PET_CLOCK_BAND_H);
+    }
 
+    // Per pixel: outline coverage in the high nibble, fill in the low one.
+    static uint8_t (*clockCover())[SCREENWIDTH] {
+      static uint8_t cover[PET_CLOCK_BAND_H][SCREENWIDTH];
+      return cover;
+    }
+
+    // Fill, outline, and a soft drop shadow, like the toy's screen digits.
+    void blendClockRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *dest) {
       const uint16_t outlineColor = rgb565(112, 88, 184);
       const uint16_t fillColor = rgb565(250, 248, 255);
       const uint16_t shadowColor = rgb565(58, 70, 60);
-      uint16_t *line = renderbuf[0];
-      _tft->startWrite();
-      _tft->setAddrWindow(0, 0, SCREENWIDTH, PET_CLOCK_BAND_H);
-      for (int y = 0; y < PET_CLOCK_BAND_H; ++y) {
-        drawBg2Buffer(0, y, SCREENWIDTH, line);
-        for (int x = 0; x < SCREENWIDTH; ++x) {
-          uint8_t here = cover[y][x];
-          uint8_t shadow = y >= PET_CLOCK_SHADOW_DY ? cover[y - PET_CLOCK_SHADOW_DY][x] >> 4 : 0;
-          if (!here && !shadow) {
-            continue;
-          }
-          uint16_t c = line[x];
-          if (shadow) c = _tft->alphaBlend(shadow * 17, shadowColor, c);
-          if (here >> 4) c = _tft->alphaBlend((here >> 4) * 17, outlineColor, c);
-          if (here & 15) c = _tft->alphaBlend((here & 15) * 17, fillColor, c);
-          line[x] = c;
+      uint8_t (*cover)[SCREENWIDTH] = clockCover();
+      for (uint16_t i = 0; i < width; ++i) {
+        uint16_t px = x + i;
+        uint8_t here = cover[y][px];
+        uint8_t shadow = y >= PET_CLOCK_SHADOW_DY ? cover[y - PET_CLOCK_SHADOW_DY][px] >> 4 : 0;
+        if (!here && !shadow) {
+          continue;
         }
-        _tft->pushPixels(line, SCREENWIDTH);
+        uint16_t c = dest[i];
+        if (shadow) c = _tft->alphaBlend(shadow * 17, shadowColor, c);
+        if (here >> 4) c = _tft->alphaBlend((here >> 4) * 17, outlineColor, c);
+        if (here & 15) c = _tft->alphaBlend((here & 15) * 17, fillColor, c);
+        dest[i] = c;
       }
-      _tft->endWrite();
     }
 
     // Lays text out centred on the screen with its digit tops on row `top`,
