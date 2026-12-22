@@ -11,7 +11,8 @@
 // minutes rather than for days. Check balance changes with tools/care_playtest.
 
 // Hunger decay per minute (0..100 scale). A full baby reaches the hungry pose
-// (PET_HUNGRY_POSE_THRESHOLD, 30) after ~70 min; an adult after ~2 h.
+// (PET_HUNGRY_POSE_THRESHOLD, 30) after ~3.3 h; an adult after ~6 h. A new pet
+// starts at PET_START_HUNGER, so its first hungry pose comes after ~1.5 h.
 #define PET_BABY_HUNGER_DECAY_PER_MIN 0.35f
 #define PET_ADULT_HUNGER_DECAY_PER_MIN 0.2f
 // Cleanness reaches 0 in ~24 h if never bathed; soot does most of the dirtying.
@@ -25,17 +26,17 @@
 // nears the bottom (h traces a (1 - t/T)^2 curve) while, unlike a plain
 // proportional decay, still reaching 0 in finite time.
 //
-// Calibrated so the face drops a step (every 20 points) roughly every 40-60 min
-// of powered-on time without care, and an untouched pet bottoms out after ~12 h.
+// Calibrated so an untouched new pet (starting at PET_START_HAPPINESS) bottoms
+// out after ~10 h of powered-on time, with the needs below adding to the slide.
 // Escaping hangs off that same 0.
 #define PET_HAPPINESS_DECAY_RATE 0.0222f
 
-// Each unmet need (hungry, dirty, lonely) steepens that same slide by half
+// Each unmet need (hungry, dirty, lonely) steepens that same slide by a sixth
 // rather than adding a flat penalty, which near the bottom would dwarf the drift
 // and straighten the curve back out.
 #define PET_NEED_HAPPY_RATE (PET_HAPPINESS_DECAY_RATE / 6.0f)
 
-// Soot (the mess Totoro leaves, tapped away to clean) only appears while the
+// Soot (the mess Totoro leaves, swept away with the Clean menu's broom) only appears while the
 // meadow is on screen: one every 15-25 min, plus one a minute or two after a
 // proper meal. Each soot costs a pip of cleanness, so the four that can lie
 // around at once make the pet dirty and unhappy.
@@ -72,7 +73,7 @@
 #define PET_GAME_PLAY_CLEAN_COST 6
 
 // Totoro leaves once happiness has bottomed out and stayed there for the grace
-// period; the banner warns well before that (~9 h into a neglect run).
+// period; the banner warns well before that (~6.5 h into a neglect run).
 #define PET_ESCAPE_HAPPINESS 0
 #define PET_UNHAPPY_BANNER 15
 

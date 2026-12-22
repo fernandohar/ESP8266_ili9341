@@ -31,6 +31,7 @@ extern bool previewWhitePet;
 #include "sprite_growth_blue.h"
 #include "sprite_growth_grey.h"
 #include "sprite_soot.h"
+#include "sprite_broom.h"
 #include "sprite_grocery_food.h"
 
 #define PET_WALK_MIN_X 14
@@ -168,11 +169,32 @@ extern bool previewWhitePet;
 // How long a speech bubble (love note, greeting) stays up.
 #define PET_SPEECH_HOLD_MS 3500
 
+// --- Broom ("Clean" in the menu) ---
+// Soot is swept, not tapped: with the broom out, wherever the finger touches the
+// broom sweeps, and soot under its bristles is cleaned. Home puts it away.
+#define PET_BROOM_FRAME_MS 110
+#define PET_BROOM_SWAY_PX 5
+#define PET_BROOM_LINGER_MS 400      // keeps sweeping briefly after the finger lifts
+#define PET_BROOM_IDLE_MS 20000      // put away by itself after this long unused
+#define PET_BROOM_REACH_X 16         // soot centre this close to the bristles is swept
+#define PET_BROOM_REACH_UP 18
+#define PET_BROOM_REACH_DOWN 10
+#define PET_BROOM_RGN_SPARKLE_BIG 3
+#define PET_BROOM_RGN_SPARKLE_SMALL 4
+// Sweeping the last soot away: sparkles blink along the ground and Totoro thanks you.
+#define PET_CLEAN_ALL_HAPPINESS 4
+#define PET_SPARKLE_COUNT 6
+#define PET_SPARKLE_STAGGER_MS 140
+#define PET_SPARKLE_LIFE_MS 900
+// Tapping soot without the broom gets a reminder, at most this often.
+#define PET_SOOT_HINT_GAP_MS 6000
+
 enum PetMenuItem {
   PET_MENU_PLAY = 0,
   PET_MENU_EAT,
   PET_MENU_PET,
   PET_MENU_BATHE,
+  PET_MENU_CLEAN,
   PET_MENU_STATUS,
   PET_MENU_SETTINGS,
   PET_MENU_ITEMS
@@ -266,8 +288,14 @@ class Scene_PetTotoro : public GameScene {
       }
 
       // In the pet's home, Home opens the carousel action menu (there is no hub).
+      // With the broom out it puts the broom away instead.
       if (input.homePressed) {
-        openMenu();
+        if (broomOut) {
+          putBroomAway();
+          addSound(NOTE_C5, noteDurationMs(16, 800));
+        } else {
+          openMenu();
+        }
         wasTouching = isTouching;
         return;
       }
@@ -305,9 +333,13 @@ class Scene_PetTotoro : public GameScene {
         updatePose(now);  // a held or falling Totoro keeps the pose it has
       }
       updateSoot(now);
+      animateSparkles(now);
       refillPetSession(now);
 
 #if defined(TINYML_GESTURE_INFERENCE)
+      if (broomOut) {
+        TouchSampler::abortEpisode();  // sweeping is not a gesture at the pet
+      }
       // Something is waiting to be classified. A tap in one spot is offered as soon
       // as the finger lifts; anything that travelled waits out the gap window, which
       // is why the instant reactions - dragging, the Home button - never go through
@@ -345,12 +377,15 @@ class Scene_PetTotoro : public GameScene {
       uint16_t touchX = 0;
       uint16_t touchY = 0;
       bool havePoint = isTouching && getTouchPoint(_tft, &touchX, &touchY);
-      if (isTouching && !wasTouching) {
+      if (broomOut) {
+        updateBroom(now, havePoint, touchX, touchY);
+      } else if (isTouching && !wasTouching) {
         if (havePoint) {
-          if (tryCleanSoot(touchX, touchY)) {
+          if (sootAt(touchX, touchY) >= 0) {
 #if defined(TINYML_GESTURE_INFERENCE)
             TouchSampler::abortEpisode();  // that touch was aimed at the soot
 #endif
+            hintBroom(now);
             wasTouching = isTouching;
             requestRender();
             return;
@@ -459,8 +494,8 @@ class Scene_PetTotoro : public GameScene {
       if (PetTotoroState::isSick()) {
         drawSickBanner();
       }
-      if (dragging && speechUntilMs != 0) {
-        drawSpeechBubble();  // the pet can be carried across the bubble
+      if (speechUntilMs != 0) {
+        drawSpeechBubble();  // keep it on top of the pet, butterfly and broom
       }
     }
 
@@ -509,6 +544,7 @@ class Scene_PetTotoro : public GameScene {
       initSootPool();  // first, so soot is drawn under Totoro and the meadow
       setupStagePet();
       initMeadow(millis());
+      initBroom();
 
       wasTouching = false;
       unhappySinceMs = 0;
@@ -564,6 +600,12 @@ class Scene_PetTotoro : public GameScene {
       eating = false;
       foodAttach = NULL;
       eyeAttach = NULL;
+      broom = NULL;
+      for (int i = 0; i < PET_SPARKLE_COUNT; i++) {
+        sparkles[i] = NULL;
+      }
+      broomOut = false;
+      sparkling = false;
       GameScene::destroyScene();
     }
 
@@ -685,7 +727,7 @@ class Scene_PetTotoro : public GameScene {
     unsigned long rewardToastUntilMs = 0;
 
     // Anniversary love note shown in a speech bubble when Totoro is petted.
-    char speechText[28] = {0};
+    char speechText[40] = {0};
     unsigned long speechUntilMs = 0;
 
     unsigned long nextSootSpawnMs = 0;
@@ -1617,25 +1659,229 @@ class Scene_PetTotoro : public GameScene {
       }
     }
 
-    bool tryCleanSoot(uint16_t touchX, uint16_t touchY) {
+    int sootAt(uint16_t touchX, uint16_t touchY) {
+      for (int i = 0; i < MAX_SOOT; i++) {
+        if (sootSlots[i].active && sootSlots[i].avatar != NULL &&
+            sootSlots[i].avatar->contains(touchX, touchY)) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    void cleanSoot(int i) {
+      sootSlots[i].active = false;
+      sootSlots[i].avatar->setPos(-40, SCREENHEIGHT + 20);
+      sootSlots[i].avatar->requestRedraw();
+      PetTotoroState::adjustCleanness(PET_STAT_PER_PIP);
+      PetTotoroState::addCareXP(PET_CARE_XP_CLEAN);
+      addSound(NOTE_E5, noteDurationMs(20, 900));
+      requestRender();
+    }
+
+    // ---- Broom -----------------------------------------------------------------
+
+    Avatar *broom = NULL;
+    Avatar *sparkles[PET_SPARKLE_COUNT] = {NULL};
+    int16_t sparkleX[PET_SPARKLE_COUNT] = {0};
+    int16_t sparkleY[PET_SPARKLE_COUNT] = {0};
+    int sparkleFrame[PET_SPARKLE_COUNT] = {0};
+    bool broomOut = false;
+    bool sweeping = false;
+    int broomFrame = -1;
+    int16_t broomX = 0, broomY = 0;
+    unsigned long sweepSinceMs = 0, lastSweepTouchMs = 0, broomUsedMs = 0;
+    int sweptThisRound = 0;
+    bool sparkling = false;
+    unsigned long sparkleSinceMs = 0;
+    unsigned long nextSootHintMs = 0;
+
+    void initBroom() {
+      SpriteSheet sheet(sprite_broom, sprite_broomMask, SPRITE_BROOM_WIDTH, SPRITE_BROOM_HEIGHT);
+      broom = sheet.createAvatar(-60, SCREENHEIGHT + 20, SpriteSheet::readRegion(sprite_broomRegions, 1));
+      appendAvatar(broom);
+      for (int i = 0; i < PET_SPARKLE_COUNT; i++) {
+        sparkles[i] = sheet.createAvatar(-30, SCREENHEIGHT + 20,
+                                         SpriteSheet::readRegion(sprite_broomRegions, PET_BROOM_RGN_SPARKLE_SMALL));
+        sparkleFrame[i] = PET_BROOM_RGN_SPARKLE_SMALL;
+        appendAvatar(sparkles[i]);
+      }
+      broomOut = false;
+      sweeping = false;
+      broomFrame = 1;
+      sparkling = false;
+      nextSootHintMs = 0;
+    }
+
+    void takeBroom(unsigned long now) {
+      if (activeSootCount() == 0) {
+        addSound(NOTE_E5, noteDurationMs(16, 900));
+        showSpeech("My room is already clean!");
+        return;
+      }
+      broomOut = true;
+      sweeping = false;
+      sweptThisRound = 0;
+      broomUsedMs = now;
+      addSound(NOTE_C5, noteDurationMs(16, 900));
+      addSound(NOTE_G5, noteDurationMs(16, 900));
+      showSpeech("Sweep the soot away!");
+    }
+
+    void hideBroom() {
+      sweeping = false;
+      if (broom != NULL) {
+        broom->setPos(-60, SCREENHEIGHT + 20);
+        broom->requestRedraw();
+      }
+    }
+
+    void putBroomAway() {
+      hideBroom();
+      broomOut = false;
+    }
+
+    void hintBroom(unsigned long now) {
+      if ((long)(now - nextSootHintMs) < 0) {
+        return;
+      }
+      nextSootHintMs = now + PET_SOOT_HINT_GAP_MS;
+      addSound(NOTE_A4, noteDurationMs(16, 800));
+      showSpeech("Use the broom to sweep it!");
+    }
+
+    // The broom follows the finger, rocking through its three frames; soot under
+    // the bristles on any frame is swept up.
+    void updateBroom(unsigned long now, bool down, uint16_t touchX, uint16_t touchY) {
+      if (broom == NULL) {
+        return;
+      }
+      if (down) {
+        if (!sweeping) {
+          sweeping = true;
+          sweepSinceMs = now;
+          broomFrame = -1;
+        }
+        broomX = (int16_t)touchX;
+        broomY = (int16_t)touchY;
+        lastSweepTouchMs = now;
+        broomUsedMs = now;
+      }
+      if (sweeping && !down && now - lastSweepTouchMs >= PET_BROOM_LINGER_MS) {
+        hideBroom();
+      }
+      if (!sweeping) {
+        if (now - broomUsedMs >= PET_BROOM_IDLE_MS) {
+          putBroomAway();
+        }
+        return;
+      }
+
+      static const int8_t SWEEP[4] = {0, 1, 2, 1};
+      int frame = SWEEP[((now - sweepSinceMs) / PET_BROOM_FRAME_MS) % 4];
+      int16_t sway = (int16_t)((frame - 1) * PET_BROOM_SWAY_PX);
+      if (frame != broomFrame) {
+        SpriteSheet sheet(sprite_broom, sprite_broomMask, SPRITE_BROOM_WIDTH, SPRITE_BROOM_HEIGHT);
+        sheet.applyRegion(broom, SpriteSheet::readRegion(sprite_broomRegions, frame));
+        if (frame != 1) {
+          addSound(NOTE_C7, noteDurationMs(64, 400));  // swish
+        }
+        broomFrame = frame;
+      }
+      // Bristle tips just below the finger, so the broom is not hidden under it.
+      broom->setPos(broomX + sway - (int16_t)(broom->width / 2), broomY + 4 - (int16_t)broom->height);
+      broom->requestRedraw();
+      sweepAt(now, broomX + sway, broomY);
+    }
+
+    void sweepAt(unsigned long now, int16_t x, int16_t y) {
       for (int i = 0; i < MAX_SOOT; i++) {
         if (!sootSlots[i].active || sootSlots[i].avatar == NULL) {
           continue;
         }
-        if (!sootSlots[i].avatar->contains(touchX, touchY)) {
+        int16_t cx = sootSlots[i].x + PET_SOOT_SIZE / 2;
+        int16_t cy = sootSlots[i].y + PET_SOOT_SIZE / 2;
+        if (abs(cx - x) > PET_BROOM_REACH_X || cy < y - PET_BROOM_REACH_UP ||
+            cy > y + PET_BROOM_REACH_DOWN) {
           continue;
         }
-
-        sootSlots[i].active = false;
-        sootSlots[i].avatar->setPos(-40, SCREENHEIGHT + 20);
-        sootSlots[i].avatar->requestRedraw();
-        PetTotoroState::adjustCleanness(PET_STAT_PER_PIP);
-        PetTotoroState::addCareXP(PET_CARE_XP_CLEAN);
-        addSound(NOTE_E5, noteDurationMs(20, 900));
-        requestRender();
-        return true;
+        if (sweptThisRound < PET_SPARKLE_COUNT) {
+          sparkleX[sweptThisRound] = cx;
+        }
+        sweptThisRound++;
+        cleanSoot(i);
       }
-      return false;
+      if (sweptThisRound > 0 && activeSootCount() == 0) {
+        celebrateClean(now);
+      }
+    }
+
+    void celebrateClean(unsigned long now) {
+      putBroomAway();
+      PetTotoroState::adjustHappiness(PET_CLEAN_ALL_HAPPINESS);
+      PetSave::save();
+      mlLogCareState();
+
+      // Sparkles where the soot was, the rest scattered along the ground.
+      int fromSoot = sweptThisRound < PET_SPARKLE_COUNT ? sweptThisRound : PET_SPARKLE_COUNT;
+      for (int i = 0; i < PET_SPARKLE_COUNT; i++) {
+        if (i >= fromSoot) {
+          sparkleX[i] = PET_WALK_MIN_X + random(0, PET_WALK_MAX_X - PET_WALK_MIN_X);
+        }
+        sparkleY[i] = PET_GROUND_Y - 10 - random(0, PET_SOOT_GROUND_JITTER + 6);
+      }
+      sparkling = true;
+      sparkleSinceMs = now;
+      sweptThisRound = 0;
+
+      commandPose(now, TOTORO_POSE_DANCE, TOTORO_RGN_DANCE, PET_PETTED_HOLD_MS);
+      addSound(NOTE_C5, noteDurationMs(16, 900));
+      addSound(NOTE_E5, noteDurationMs(16, 900));
+      addSound(NOTE_G5, noteDurationMs(16, 900));
+      addSound(NOTE_C6, noteDurationMs(8, 900));
+      showSpeech("Thank you for cleaning my room!");
+    }
+
+    // Each sparkle blinks small - big - small - big - gone, a beat after the last.
+    void animateSparkles(unsigned long now) {
+      if (!sparkling) {
+        return;
+      }
+      bool any = false;
+      for (int i = 0; i < PET_SPARKLE_COUNT; i++) {
+        if (sparkles[i] == NULL) {
+          continue;
+        }
+        long t = (long)(now - sparkleSinceMs) - (long)i * PET_SPARKLE_STAGGER_MS;
+        int frame = -1;
+        if (t >= 0 && t < PET_SPARKLE_LIFE_MS) {
+          int step = (int)(t * 5 / PET_SPARKLE_LIFE_MS);  // 0..4
+          frame = (step % 2 == 0) ? PET_BROOM_RGN_SPARKLE_SMALL : PET_BROOM_RGN_SPARKLE_BIG;
+          if (step == 4) {
+            frame = PET_BROOM_RGN_SPARKLE_SMALL;
+          }
+        }
+        if (t < PET_SPARKLE_LIFE_MS) {
+          any = true;
+        }
+        if (frame < 0) {
+          if (sparkles[i]->y < SCREENHEIGHT) {
+            sparkles[i]->setPos(-30, SCREENHEIGHT + 20);
+            sparkles[i]->requestRedraw();
+          }
+          continue;
+        }
+        if (frame != sparkleFrame[i]) {
+          SpriteSheet sheet(sprite_broom, sprite_broomMask, SPRITE_BROOM_WIDTH, SPRITE_BROOM_HEIGHT);
+          sheet.applyRegion(sparkles[i], SpriteSheet::readRegion(sprite_broomRegions, frame));
+          sparkleFrame[i] = frame;
+        }
+        sparkles[i]->setPos(sparkleX[i] - 6, sparkleY[i] - 6);
+        sparkles[i]->requestRedraw();
+      }
+      if (!any) {
+        sparkling = false;
+      }
     }
 
     void triggerEscape() {
@@ -2256,6 +2502,10 @@ class Scene_PetTotoro : public GameScene {
             bathSince=millis();
             updateBath(bathSince);
           } else closeOverlays();
+          break;
+        case PET_MENU_CLEAN:
+          closeOverlays();
+          takeBroom(millis());
           break;
         case PET_MENU_EAT:
           addSound(NOTE_G5, noteDurationMs(8, 800));
