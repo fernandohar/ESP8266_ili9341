@@ -57,7 +57,7 @@ for i in range(36):
 small=small.quantize(128,method=Image.Quantize.FASTOCTREE).convert('RGBA')
 emit('white_food',small,[('food'+str(i),14*i,0,14,12) for i in range(36)])
 icons=image('icons')
-menu=Image.new('RGBA',(icons.width,134))
+menu=Image.new('RGBA',(icons.width,70+32*((icons.width//70+2)//3)))
 menu.paste(icons)
 for i in range(icons.width//70):
     menu.paste(image('label'+str(i)),(114*(i%3),70+32*(i//3)))
