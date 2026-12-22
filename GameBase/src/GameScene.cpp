@@ -107,6 +107,10 @@ void GameScene :: setBackgroundAsset(const SpriteAsset *asset, const uint32_t as
   this->backgroundXOffset = 0;
   this->backgroundTiled = false;
 }
+void GameScene :: invalidateBackgroundCache() {
+  backgroundCache.clear();
+  backgroundCache.select(backgroundAsset);
+}
 void GameScene :: setBackgroundTile(const uint16_t* tile, uint16_t tileWidth, uint16_t tileHeight) {
   backgroundCache.clear();
   this->background = tile;
@@ -164,6 +168,7 @@ void GameScene :: drawBackgroundAsset(const SpriteAsset *asset) {
   for (uint16_t y = 0; y < SCREENHEIGHT; y++) {
     uint16_t *destPtr = &renderbuf[bufIdx][0];
     backgroundCache.draw(asset, backgroundXOffset, y, SCREENWIDTH, destPtr);
+    decorateBackgroundRow(0, y, SCREENWIDTH, destPtr);
     _tft->pushPixels(&renderbuf[bufIdx][0], SCREENWIDTH);
     bufIdx = 1 - bufIdx;
   }
@@ -298,6 +303,7 @@ void GameScene::drawBg2Buffer(uint16_t x, uint16_t y, uint16_t width, uint16_t *
 
   if (backgroundAsset != NULL) {
     backgroundCache.draw(backgroundAsset, backgroundXOffset + x, y, width, destPtr);
+    decorateBackgroundRow(x, y, width, destPtr);
     return;
   }
 

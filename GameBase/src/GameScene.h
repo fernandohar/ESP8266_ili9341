@@ -101,6 +101,11 @@ class GameScene {
     void renderScene(boolean refreshBackground);
     void renderFullScreen();
     void drawBg2Buffer(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr);
+    // Lets a scene recolour parts of a decoded background-asset row (e.g. the
+    // home forest's evening/night sky) before sprites are composited on top.
+    virtual void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) {}
+    // Drops cached background rows after the current asset's palette changed.
+    void invalidateBackgroundCache();
 
     void drawAvatar2Buffer(Avatar *avatar, uint16_t* destPtr, uint16_t y, uint16_t maxWidth, uint16_t srcStartX = 0);
     

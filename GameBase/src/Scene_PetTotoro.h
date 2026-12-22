@@ -11,6 +11,7 @@
 #include "PetSave.h"
 #include "PetSim.h"
 #include "ClockFont.h"
+#include "ForestSky.h"
 #include "PetClock.h"
 #include "ml/MLGameHooks.h"
 #include "ml/CareActionPredictor.h"
@@ -69,6 +70,10 @@ extern bool previewWhitePet;
 #define PET_AWAKE_MAX_MS 180000L
 #define PET_NAP_MIN_MS 30000L
 #define PET_NAP_MAX_MS 75000L
+// At bedtime (the forest more than halfway to night) Totoro dozes off soon
+// after the last poke and sleeps until poked again.
+#define PET_BEDTIME_AWAKE_MIN_MS 10000L
+#define PET_BEDTIME_AWAKE_MAX_MS 20000L
 #define PET_POSE_MIN_MS 2500
 #define PET_POSE_MAX_MS 5000
 #define PET_WALK_FRAME_MS 220
@@ -451,7 +456,12 @@ class Scene_PetTotoro : public GameScene {
       if (dragging && speechUntilMs != 0) {
         drawSpeechBubble();  // the pet can be carried across the bubble
       }
+      updateSkyPeriod();
       drawClock(false);
+    }
+
+    void decorateBackgroundRow(uint16_t x, uint16_t y, uint16_t width, uint16_t *destPtr) override {
+      ForestSky::decorateRow(x, y, width, destPtr);
     }
 
     void initScene() {
@@ -459,8 +469,11 @@ class Scene_PetTotoro : public GameScene {
       paws=NULL;
       whiteEyes=0;
       idleSince=millis();
-      setBackgroundAsset(&pet_forest);
-      drawBackgroundAsset(&pet_forest);
+      skyMix = currentSkyMix();
+      skyCheckedMs = millis();
+      setBackgroundAsset(ForestSky::apply(skyMix));
+      invalidateBackgroundCache();
+      drawBackgroundAsset(backgroundAsset);
 
       pets[0].avatar = NULL;
       eyeAttach = NULL;
@@ -593,7 +606,12 @@ class Scene_PetTotoro : public GameScene {
     unsigned long napDueMs = 0;
 
     void deferNap(unsigned long now) {
-      napDueMs = now + random(PET_AWAKE_MIN_MS, PET_AWAKE_MAX_MS);
+      napDueMs = now + (bedtime() ? random(PET_BEDTIME_AWAKE_MIN_MS, PET_BEDTIME_AWAKE_MAX_MS)
+                                  : random(PET_AWAKE_MIN_MS, PET_AWAKE_MAX_MS));
+    }
+
+    bool bedtime() const {
+      return skyMix.night >= FOREST_SKY_LEVELS / 2;
     }
 
     void wakePet(Pet &p, unsigned long now) {
@@ -1030,7 +1048,7 @@ class Scene_PetTotoro : public GameScene {
       if (chase == FreeFlight) {
         if (busy || petPressed || hasWalkTarget || gather != Waiting ||
             (int32_t)(now-nextChase) < 0 || (int32_t)(nextDrop-now) < 7000 ||
-            (int32_t)(napDueMs-now) < 7000 ||
+            (int32_t)(napDueMs-now) < 7000 || bedtime() ||
             (p.pose != TOTORO_POSE_STAND && p.pose != TOTORO_POSE_SIT)) return false;
         chaseDir = p.avatar->x < (PET_WALK_MIN_X+PET_WALK_MAX_X-p.frameW)/2 ? 1 : -1;
         chaseDistance = random(48, 69);
@@ -1459,9 +1477,14 @@ class Scene_PetTotoro : public GameScene {
         p.avatar->setPos(p.avatar->x,petGroundY(p));
       }
       if (!starving && p.pose == TOTORO_POSE_SLEEP) {
-        if (due) {
+        if (due && !bedtime()) {
           wakePet(p, now);
-        } else if (white()) { advanceWhite(p,now);
+          return;
+        }
+        if (due) {
+          p.nextPoseMs = now + PET_NAP_MAX_MS;  // sleeps on through the night
+        }
+        if (white()) { advanceWhite(p,now);
         } else if (now - p.poseFrameMs >= 1400) {
           p.poseFrameMs = now;
           p.poseFrameB = !p.poseFrameB;
@@ -2478,6 +2501,38 @@ class Scene_PetTotoro : public GameScene {
     }
 
     int clockShownMinute = -1;
+    ForestSkyMix skyMix = {0, 0};
+    unsigned long skyCheckedMs = 0;
+
+    ForestSkyMix currentSkyMix() {
+      if (!PetClock::isSet()) {
+        return {0, 0};
+      }
+      CivilTime t = PetClock::now();
+      return ForestSky::mixAt(t.hour * 60 + t.minute);
+    }
+
+    // Steps the forest's colours along as evening and night fall (a few
+    // minutes per step during a transition), repainting the room each step.
+    void updateSkyPeriod() {
+      unsigned long now = millis();
+      if (now - skyCheckedMs < 1000) {
+        return;
+      }
+      skyCheckedMs = now;
+      ForestSkyMix mix = currentSkyMix();
+      if (mix == skyMix) {
+        return;
+      }
+      bool wasBedtime = bedtime();
+      skyMix = mix;
+      if (bedtime() && !wasBedtime) {
+        deferNap(now);  // get sleepy now rather than after a daytime stretch
+      }
+      setBackgroundAsset(ForestSky::apply(skyMix));
+      invalidateBackgroundCache();
+      repaintRoom();
+    }
 
     // Repaints only when the minute changes, unless forced after something has
     // painted over it.
