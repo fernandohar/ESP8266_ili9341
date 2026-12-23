@@ -60,13 +60,14 @@ Expert chooses one of 32 gate layouts per round. In Hard and Expert, watch for s
 
 ## Build environments
 
-This project has two PlatformIO environments. `esp32-hw` **is the default.**
+The main PlatformIO environments are below; `esp32-hw` **is the default.**
 
 
 | Environment   | Target              | Touch driver             | Notes                                                     |
 | ------------- | ------------------- | ------------------------ | --------------------------------------------------------- |
 | `esp32-hw`    | **Physical board**  | XPT2046 (resistive, SPI) | Default. `pio run` builds this.                           |
 | `esp32-wroom` | **Wokwi simulator** | FT6206 (capacitive, I2C) | Build with `-e esp32-wroom`. Calibration is compiled out. |
+| `totoro-rev-a` | **Rev A handheld** (`hardware/`) | FT6x36 (capacitive, I2C) | ESP32-S3, ST7789 IPS, I2S speaker, DS3231. Pins in `src/Board.h`. |
 
 
 The two builds differ by the `-D WOKWI_CAP_TOUCH` flag (present only in

@@ -1,8 +1,64 @@
 #include "SoundPlayer.h"
+#include "Board.h"
 
 #if defined(ARDUINO_ARCH_ESP32)
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#endif
+
+#if defined(SOUND_I2S)
+#include <driver/i2s.h>
+
+// Rev A drives a MAX98357A over I2S instead of a buzzer pin, so the sound task
+// synthesises the same square-wave notes and streams them. Each blocking write
+// of one buffer paces the task, so note timing keeps a ~4 ms resolution.
+static const i2s_port_t SOUND_I2S_PORT = I2S_NUM_0;
+static const uint32_t SOUND_SAMPLE_RATE = 16000;
+static const int SOUND_BLOCK = 64;
+// About a quarter of full scale: the amplifier adds 9 dB and the speaker is
+// rated 1 W.
+static const int16_t SOUND_AMPLITUDE = 6000;
+static volatile uint32_t soundToneHz = 0;
+static uint32_t soundPhase = 0;
+
+static void soundI2sBegin() {
+  i2s_config_t config = {};
+  config.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
+  config.sample_rate = SOUND_SAMPLE_RATE;
+  config.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
+  config.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+  config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+  config.dma_buf_count = 4;
+  config.dma_buf_len = SOUND_BLOCK;
+  config.tx_desc_auto_clear = true;
+  i2s_driver_install(SOUND_I2S_PORT, &config, 0, NULL);
+
+  i2s_pin_config_t pins = {};
+  pins.mck_io_num = I2S_PIN_NO_CHANGE;
+  pins.bck_io_num = I2S_BCLK_PIN;
+  pins.ws_io_num = I2S_LRCLK_PIN;
+  pins.data_out_num = I2S_DIN_PIN;
+  pins.data_in_num = I2S_PIN_NO_CHANGE;
+  i2s_set_pin(SOUND_I2S_PORT, &pins);
+}
+
+static void soundI2sWriteBlock() {
+  int16_t block[SOUND_BLOCK];
+  uint32_t hz = soundToneHz;
+  if (hz == 0) {
+    memset(block, 0, sizeof(block));
+    soundPhase = 0;
+  } else {
+    uint32_t step = (uint32_t)(((uint64_t)hz << 32) / SOUND_SAMPLE_RATE);
+    for (int i = 0; i < SOUND_BLOCK; i++) {
+      block[i] = (soundPhase & 0x80000000UL) ? SOUND_AMPLITUDE : -SOUND_AMPLITUDE;
+      soundPhase += step;
+    }
+  }
+  size_t written = 0;
+  i2s_write(SOUND_I2S_PORT, block, sizeof(block), &written, portMAX_DELAY);
+}
+#elif defined(ARDUINO_ARCH_ESP32)
 
 // The ESP32 core's tone()/noTone() forward every note to their own task, which
 // starts a note with ledcAttachPin() -> ledc_get_duty(). That reads back a
@@ -78,7 +134,9 @@ bool SoundPlayer::popNote(SoundNote *note) {
 }
 
 void SoundPlayer::startTone(int soundTone) {
-#if defined(ARDUINO_ARCH_ESP32)
+#if defined(SOUND_I2S)
+  soundToneHz = (uint32_t)soundTone;
+#elif defined(ARDUINO_ARCH_ESP32)
   ledcWriteTone(SOUND_LEDC_CHANNEL, (uint32_t)soundTone);
 #else
   tone(_speakerPin, soundTone);
@@ -86,7 +144,9 @@ void SoundPlayer::startTone(int soundTone) {
 }
 
 void SoundPlayer::stopTone() {
-#if defined(ARDUINO_ARCH_ESP32)
+#if defined(SOUND_I2S)
+  soundToneHz = 0;
+#elif defined(ARDUINO_ARCH_ESP32)
   ledcWrite(SOUND_LEDC_CHANNEL, 0);
 #else
   noTone(_speakerPin);
@@ -131,12 +191,20 @@ void SoundPlayer::servicePlayback() {
 void SoundPlayer::begin(uint8_t speakerPin) {
   _speakerPin = speakerPin;
   pinMode(_speakerPin, OUTPUT);
+#if defined(SOUND_I2S)
+  // The speaker pin is the amplifier's enable here.
+  digitalWrite(_speakerPin, HIGH);
+  soundI2sBegin();
+#else
   digitalWrite(_speakerPin, LOW);
+#endif
 
 #if defined(ARDUINO_ARCH_ESP32)
+#if !defined(SOUND_I2S)
   ledcSetup(SOUND_LEDC_CHANNEL, SOUND_LEDC_IDLE_FREQ, SOUND_LEDC_BITS);
   ledcAttachPin(_speakerPin, SOUND_LEDC_CHANNEL);
   ledcWrite(SOUND_LEDC_CHANNEL, 0);
+#endif
 
   if (_taskHandle == NULL) {
     xTaskCreatePinnedToCore(
@@ -166,7 +234,11 @@ void SoundPlayer::soundTask(void *param) {
 
   for (;;) {
     servicePlayback();
+#if defined(SOUND_I2S)
+    soundI2sWriteBlock();
+#else
     vTaskDelay(1);
+#endif
   }
 }
 #else

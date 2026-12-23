@@ -2,7 +2,9 @@
 #include <SPI.h>
 #include <TFT_eSPI.h>
 
-#if defined(WOKWI_CAP_TOUCH)
+#include "Board.h"
+
+#if defined(CAP_TOUCH)
 #include <Adafruit_FT6206.h>
 #include <Wire.h>
 #endif
@@ -38,12 +40,6 @@
 #include "ml/MLDataLogger.h"
 #endif
 
-#if defined(ARDUINO_ARCH_ESP32)
-#define TOUCH_IRQ 21
-#else
-#define TOUCH_IRQ 5
-#endif
-
 // IMPORTANT: TFT_eSPI (and the scene manager that holds it) must NOT be created at
 // global/static scope. The TFT_eSPI constructor calls pinMode()/digitalWrite(), which
 // crash on ESP32 when executed during C++ static initialisation (before the Arduino
@@ -52,7 +48,19 @@
 TFT_eSPI *tft = NULL;
 GameSceneManager *manager = NULL;
 
+#if defined(CAP_TOUCH)
+// Rev A's panel controller is still to be confirmed on the real part; FT6x36
+// parts answer the FT6206 protocol. Flip the axes here if touches land mirrored.
 #if defined(WOKWI_CAP_TOUCH)
+#define CAP_TOUCH_FLIP_X 1
+#define CAP_TOUCH_FLIP_Y 1
+#define CAP_TOUCH_WIRE Wire
+#else
+#define CAP_TOUCH_FLIP_X 0
+#define CAP_TOUCH_FLIP_Y 0
+#define CAP_TOUCH_WIRE Wire1
+#endif
+
 Adafruit_FT6206 capTouch = Adafruit_FT6206();
 static uint16_t currentTouchX = 0;
 static uint16_t currentTouchY = 0;
@@ -83,8 +91,8 @@ bool isTouching() {
 
   TS_Point point = capTouch.getPoint();
 
-  int16_t x = map(point.x, 0, 240, 240, 0);
-  int16_t y = map(point.y, 0, 320, 320, 0);
+  int16_t x = CAP_TOUCH_FLIP_X ? map(point.x, 0, 240, 240, 0) : point.x;
+  int16_t y = CAP_TOUCH_FLIP_Y ? map(point.y, 0, 320, 320, 0) : point.y;
   currentTouchX = x;
   currentTouchY = y;
   currentTouchValid = true;
@@ -241,18 +249,29 @@ void setup() {
   Serial.println("TinyML data logging enabled (TINYML_DATA_LOG)");
 #endif
 
-#if defined(WOKWI_CAP_TOUCH)
+#if defined(TOTORO_REV_A)
+  // Power the panel and touch controller, then hold the touch controller in
+  // reset until its rail is up.
+  pinMode(CTP_RST_PIN, OUTPUT);
+  digitalWrite(CTP_RST_PIN, LOW);
+  pinMode(DISP_PWR_EN_PIN, OUTPUT);
+  digitalWrite(DISP_PWR_EN_PIN, HIGH);
+  delay(10);
+  digitalWrite(CTP_RST_PIN, HIGH);
+  delay(300);
+  Wire1.begin(CTP_SDA_PIN, CTP_SCL_PIN, 400000);
+#elif defined(WOKWI_CAP_TOUCH)
   Wire.begin();
 #endif
 
   tft = new TFT_eSPI();
   tft->begin();
-  tft->fillScreen(ILI9341_BLACK);
+  tft->fillScreen(TFT_BLACK);
   tft->setRotation(0);
   tft->setSwapBytes(true);
 
-#if defined(WOKWI_CAP_TOUCH)
-  capTouchReady = capTouch.begin(40);
+#if defined(CAP_TOUCH)
+  capTouchReady = capTouch.begin(40, &CAP_TOUCH_WIRE);
   if (!capTouchReady) {
     Serial.println("FT6206 not found - touch input disabled");
   }
@@ -263,9 +282,9 @@ void setup() {
   SoundPlayer::begin(SPEAKER_PIN);
   Input::begin();
 
-#if defined(WOKWI_CAP_TOUCH)
-  uint16_t calData[5] = { 316, 3563, 424, 3491, 6 };
-  tft->setTouch(calData);
+#if defined(CAP_TOUCH)
+  Input::update();
+  previewWhitePet = Input::current().left && !Input::current().right;
 #else
   // Load saved calibration; (re)calibrate if none exists, or if Left+Right are
   // held at boot. The boot-combo is a hardware escape hatch: it works even when
@@ -340,13 +359,13 @@ void setup() {
   manager->startScene(needClockSetup ? SCENE_INITIAL_SETUP : SCENE_PET_TOTORO);
 
   Serial.println("Start up Completed");
-#if !defined(WOKWI_CAP_TOUCH)
+#if !defined(CAP_TOUCH)
   Serial.println("Touch recovery: send 'c' over serial to recalibrate, or hold Left+Right at boot.");
 #endif
 }
 
 void loop() {
-#if !defined(WOKWI_CAP_TOUCH)
+#if !defined(CAP_TOUCH)
   // Anti-lockout escape hatch: recalibrate on demand over USB serial, even if
   // touch is unusable and no buttons are wired. Reboot afterwards so the current
   // scene redraws cleanly with the freshly loaded calibration.

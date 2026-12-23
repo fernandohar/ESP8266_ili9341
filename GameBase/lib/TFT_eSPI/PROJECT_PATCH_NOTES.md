@@ -15,6 +15,10 @@ configuration is supplied via `-D` build flags in `platformio.ini`
 
 ## Notes
 
+- The library is named `TFT_eSPI_project` in `library.json` so a build can drop
+  it with `lib_ignore`. The `totoro-rev-a` environment does that and uses
+  upstream TFT_eSPI 2.5 instead, because v2.4.2 predates ESP32-S3 support.
+
 - The upstream `examples/` folder was omitted to keep the repo small; it is not
   compiled. All files required to build (core, `TFT_Drivers/`, `Processors/`,
   `Fonts/`, `Extensions/`) are present.

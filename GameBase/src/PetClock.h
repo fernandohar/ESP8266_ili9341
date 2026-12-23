@@ -8,7 +8,10 @@
 // no real-time source: offline / wall-clock decay is disabled and the game
 // relies solely on powered-time decay. Flipping this to 1 also requires adding
 // the RTClib dependency (see the note in platformio.ini) and DS3231 wiring.
+// The totoro-rev-a build sets it from platformio.ini.
+#ifndef PET_USE_RTC
 #define PET_USE_RTC 0
+#endif
 
 // Never age/starve a pet by more than this many seconds of offline time in one
 // catch-up, so a long unplug (or a clock jump) can't wipe it out instantly.

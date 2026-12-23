@@ -48,6 +48,9 @@ void TouchCalibration::save(const uint16_t cal[5]) {
 }
 #endif
 
+// Resistive (XPT2046) panels only; capacitive builds without TOUCH_CS have no
+// TFT_eSPI touch support and never call this.
+#if defined(TOUCH_CS)
 void TouchCalibration::run(TFT_eSPI *tft, uint16_t cal[5]) {
   int16_t w = tft->width();
   int16_t h = tft->height();
@@ -74,3 +77,4 @@ void TouchCalibration::run(TFT_eSPI *tft, uint16_t cal[5]) {
 
   tft->setTextDatum(TL_DATUM);
 }
+#endif
