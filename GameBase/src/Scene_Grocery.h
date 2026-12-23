@@ -255,7 +255,7 @@ class Scene_Grocery : public GameScene {
     void tryBuyAndReturn(boolean *needChangeScene, int *nextSceneIndex) {
       const GroceryFood &f = food(selIndex);
       if (GameProgress::getCoins() < f.cost) {
-        addSound(NOTE_A3, noteDurationMs(16, 700));
+        SoundPlayer::play(Buzzer::Error);
         showNotEnoughCoins(f.cost - GameProgress::getCoins());
         return;
       }
@@ -264,9 +264,7 @@ class Scene_Grocery : public GameScene {
                        regionIndex(selIndex, GROCERY_FRAME_NEW),
                        regionIndex(selIndex, GROCERY_FRAME_HALF),
                        regionIndex(selIndex, GROCERY_FRAME_EATEN));
-      addSound(NOTE_C5, noteDurationMs(16, 700));
-      addSound(NOTE_E5, noteDurationMs(16, 700));
-      addSound(NOTE_G5, noteDurationMs(8, 700));
+      SoundPlayer::play(Buzzer::Coin);
       *needChangeScene = true;
       *nextSceneIndex = SCENE_PET_TOTORO;
     }

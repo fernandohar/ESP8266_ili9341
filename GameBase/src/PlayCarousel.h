@@ -12,6 +12,7 @@ class PlayCarousel {
   void open(uint32_t now) {
     pending = phase = frame = 0;
     pressed = None;
+    startPending = false;
     lastFrame = now;
   }
 
@@ -20,8 +21,11 @@ class PlayCarousel {
       if (x < left) return Previous;
       if (x >= left + PlayArt::width) return Next;
     }
-    if (x >= 35 && x < 205 && y >= 247 && y < 289) return Start;
-    if (x >= 60 && x < 180 && y >= 289 && y < 320) return Back;
+    // Leave a dead zone between the two padded touch targets.
+    if (y >= 248 && y < 312) {
+      if (x >= 5 && x < 116) return Back;
+      if (x >= 124 && x < 235) return Start;
+    }
     return None;
   }
 
@@ -37,7 +41,18 @@ class PlayCarousel {
   }
 
   bool turning() const { return phase || pending; }
-  void step(int direction) { pending += direction; }
+  void step(int direction) {
+    startPending = false;
+    pending += direction;
+  }
+
+  // Remember a short Home press during the slide, then launch the incoming card.
+  bool shouldStart(bool homePressed, Action action) {
+    if (homePressed || action == Start) startPending = true;
+    if (!startPending || turning()) return false;
+    startPending = false;
+    return true;
+  }
 
   // Return the portion to refresh. Only the card moves during a page turn.
   enum Refresh { Idle, Animate, Slide, Selected };
@@ -91,6 +106,7 @@ class PlayCarousel {
 
  private:
   Action pressed = None;
+  bool startPending = false;
   int pending = 0, phase = 0, frame = 0;
   uint32_t lastFrame = 0;
   int neighbor(int dir) const { return (index+dir+PlayArt::count)%PlayArt::count; }

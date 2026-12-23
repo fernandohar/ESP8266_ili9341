@@ -109,9 +109,8 @@ class Scene_ForestDescent : public GameScene {
     GameOutcome outcome=win ? GAME_RESULT_WIN : GAME_RESULT_LOSS;
     GameResult::report(outcome,win ? (hard ? 20 : 10)+2*run.nuts : 0);
     mlLogGameEnd(SCENE_FOREST_DESCENT,outcome,run.last,hard,(since-started)/1000);
-    addSound(win ? NOTE_G5 : NOTE_E3,180);
-    sign(120,win ? "ESCAPED!" : "GAME OVER",win);
-    sign(180,"TAP TO REPLAY");
+    SoundPlayer::play(win ? Buzzer::Win : Buzzer::Over);
+    GameResult::present(win?"ESCAPED!":"GAME OVER",win?2*run.nuts:0,"%d ACORNS",int(run.nuts));
   }
 
  public:
@@ -176,12 +175,12 @@ class Scene_ForestDescent : public GameScene {
       state=Retry;
       since=now;
       sign(132,"TRY AGAIN");
-      addSound(NOTE_E3,130);
+      SoundPlayer::play(Buzzer::LifeLost);
       return;
     }
     syncWorld();
     if(event==ForestRun::Escaped) { render(); finish(true); }
-    if(event==ForestRun::PickedUp) addSound(NOTE_G5,80);
-    if(event==ForestRun::Snapped) addSound(NOTE_A3,80);
+    if(event==ForestRun::PickedUp) SoundPlayer::play(Buzzer::Bonus);
+    if(event==ForestRun::Snapped) SoundPlayer::play(Buzzer::Crash);
   }
 };

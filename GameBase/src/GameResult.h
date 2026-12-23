@@ -20,6 +20,12 @@ enum GameOutcome {
 #define GAME_WIN_DEFAULT_COINS 5
 #define GAME_LOSS_CONSOLATION_COINS 2
 
+struct RoundSummary {
+  char title[20];
+  char detail[40];
+  int bonus;
+};
+
 class GameResult {
   public:
     // Records one finished round. coins < 0 means "no game-specific amount; use
@@ -28,6 +34,11 @@ class GameResult {
     // leaves, so replaying is rewarded for each round rather than only the last.
     // happiness < 0 means "let the pet use its default win/loss happiness".
     static void report(GameOutcome outcome, int coins = -1, int happiness = -1);
+    // Call once after the last report of a match. Bonus is included in
+    // the reported payout, never added to it a second time.
+    static void present(const char *title, int bonus, const char *format, ...);
+    static bool consumeSummaryRequest();
+    static const RoundSummary &summary();
     static bool pending();
     // Outcome of the most recent round; sets the pet's happiness/care-XP tier.
     static GameOutcome outcome();

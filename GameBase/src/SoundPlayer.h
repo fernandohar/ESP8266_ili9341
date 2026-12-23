@@ -2,12 +2,20 @@
 #define _SOUNDPLAYER_H_
 
 #include <Arduino.h>
+#include "BuzzerMix.h"
 
 #define MAX_SOUND_TONE_SIZE 200
 
 class SoundPlayer {
   public:
+    enum Option { Music = 1, Effects = 2, HighPitch = 4 };
+    static bool enabled(Option option);
+    static uint8_t volume(Option channel);
+    static bool adjustVolume(Option channel, int delta);
+    static bool togglePitch();
+    static void setGameMusic(uint8_t scene, bool preview = false);
     static void begin(uint8_t speakerPin);
+    static void play(const Buzzer::Cue &cue);
     static bool enqueue(int soundTone, int soundDurationMs);
 #if !defined(ARDUINO_ARCH_ESP32)
     static void update();
@@ -22,7 +30,8 @@ class SoundPlayer {
     static bool pushNote(int soundTone, int soundDurationMs);
     static bool popNote(SoundNote *note);
     static void servicePlayback();
-    static void startTone(int soundTone);
+    static bool saveOptions(uint8_t flags);
+    static void startTone(int soundTone, uint8_t level);
     static void stopTone();
 
 #if defined(ARDUINO_ARCH_ESP32)
@@ -36,7 +45,7 @@ class SoundPlayer {
     static volatile int _queueHead;
     static volatile int _queueTail;
     static bool _playing;
-    static bool _toneActive;
+
     static unsigned long _stopAtMs;
 
 #if defined(ARDUINO_ARCH_ESP32)

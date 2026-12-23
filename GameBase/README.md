@@ -2,7 +2,7 @@
 
 A small handheld-style game console running on an ESP32 with a 240x320 ILI9341
 TFT display and an XPT2046 resistive touch panel. A map-style **hub** menu
-launches seven mini-games plus a Settings screen with touch calibration.
+launches eleven mini-games plus a Settings screen with audio controls and touch calibration.
 
 ## Scenes
 
@@ -16,9 +16,13 @@ launches seven mini-games plus a Settings screen with touch calibration.
 | **Cat Bus Cross** | Guide Mei through staggered gates to the bus stop. Avoid soot sprites and Cat Buses across five roads. Three lives. Choose Easy, Hard or Expert. |
 | **Slide Puzzle**           | The Totoro poster cut into a 3x4 sliding-tile board, freshly scrambled every round. Time Attack gives you 20 s; Normal is untimed but still pays the full purse for a sub-20 s solve. |
 | **Four in a Row** | Drop red and yellow discs into a wooden board. Play against the CPU or a second player. When a weaker legal move exists, the CPU picks one 15% of the time on Easy and 4% on Hard. |
+| **Traffic Race** | Alternate Left and Right on green and yellow. Stop on red. Win two of three heats. The race keeps its sound effects. Both the race and its preview have no background music. |
+| **Cat Bus Dash** | Use Left and Right to move down and up, Home to shoot, and tap to pause. |
+| **Forest Cafe** | Build burgers bottom up for 15 seconds. Left adds tomato, Home lettuce, Right patty. Buns and serving are automatic. A wrong layer freezes input for 0.5 seconds while the round clock continues. Earn 2 coins below 5 burgers or 10 at 5 plus 5 per extra burger. Tap the upper half to pause. Home or OK returns to Play after time runs out. |
+| **Forest Run** | Home starts the run and jumps. Hold for higher jumps. Clear bicycles, bounce on soot and collect acorns. Tap the screen for Resume or Quit. Finish with a heart left for 5 coins plus one per acorn. |
 | **Forest Descent** | Guide Mei down 15 branches on Easy or 30 on Hard to reach the flowered forest floor. |
 | **Coin Reward**            | Shared payout screen. Every mini-game exits through it, banking and announcing the coins earned before returning home.                                               |
-| **Settings**               | Touch calibration (see below).                                                                                                                                       |
+| **Settings**               | Sound and touch calibration.                                                                                                                                         |
 
 ## Screenshots
 
@@ -32,6 +36,46 @@ launches seven mini-games plus a Settings screen with touch calibration.
 ![Totoro running in the simulator](assets/readme_simulator_screenshot.jpg)
 
 
+### Game selection
+
+In Play, use **Left** and **Right** to browse. Press **Home** or tap **Start**
+to launch the selected game. Tap **Back** at the lower left to return to the
+pet menu.
+
+### Home audio
+
+Open **Settings → Sound** (or press Right in Settings). Use **− / +** to
+adjust Music and Effects independently through Off, Low, Medium and High.
+Both default to High, matching the previous On setting. Each adjustment
+previews the selected sound unless muted. The passive buzzer uses shorter
+pulses for quieter levels, so loudness and tone quality vary by note.
+Tap Pitch to switch music between Normal and High (one octave up).
+The ESP32 stores these choices in the separate
+`gameaudio` NVS namespace.
+
+Home has no background music. In Play, a card held for 600 ms plays a
+single short excerpt. Changing cards or backing out stops the excerpt.
+Entering a game starts its theme from the beginning, including during mode
+selection. The hardware mixer keeps music on beat and lowers its level
+under sound effects. GPIO16 carries both voices as a single pulse stream
+using I2S1 data output (32 kHz frames, 32 bits per frame, no clock pins).
+The boot log reports 'Sound: two voices' or 'Sound: LEDC fallback'.
+Wokwi and the fallback play one voice at a time with effects taking priority.
+The short effects in src/BuzzerMix.h are pitch and duration approximations
+of the supplied recordings. New cues replace equal or lower priority cues
+to avoid delayed feedback. The MP3s are not stored on the ESP32.
+All seven themes are single-voice note sequences stored in flash.
+
+| Game | MIDI arrangement | Character |
+|---|---|---|
+| Acorn Catch | gogatu | Bouncy triplets |
+| Tic-Tac-Toe | totoro3 verse | Spaced, answering phrases |
+| Susuwatari Hunt | zubunu | Short, skittering runs |
+| Cat Bus Crossing | totoro3 chorus | Bright, driving hook |
+| Slide Puzzle | tukamo | Slow, sustained melody |
+| Four in a Row | kaze | Flowing 84 BPM line |
+| Forest Descent | l1002_04 (Sanpo) | March accelerated to 132 BPM |
+
 **Forest Descent** — Pick Easy or Hard with Left/Right and Home, or tap a mode.
 Hold Left/Right or touch either half of the screen to run. Walk off a branch to
 drop, then steer in the air. Stay between the top bar and the bottom edge.
@@ -40,9 +84,9 @@ so you have 3.6 seconds before reaching the top at the initial scroll speed.
 On Hard, brake early on moss. At full speed, reversing takes about 0.45 seconds.
 Stumps force you across the branch and back along the one below. Cracked wood
 shakes after 0.6 s and breaks after 1.2 s of standing. Escape for 10 coins on Easy or 20 on Hard, plus two per acorn.
-Tap after a round to replay or press Home to exit.
+At the end of a game, the results panel shows your stats and payout. Press Home or tap OK to return to Play with the same game selected. Traffic Race shows the panel after all three heats.
 
-**Cat Bus Cross controls** — Select with Left/Right and Home, or tap a difficulty. At READY press Home or tap to start. Press Home or tap the upper half to hop through a green arrow. Hold Left or Right, or touch the corresponding side of the lower half, to move along a road. A blocked hop costs no life. After a round, tap to change difficulty or press Home to exit.
+**Cat Bus Cross controls** — Select with Left/Right and Home, or tap a difficulty. At READY press Home or tap to start. Press Home or tap the upper half to hop through a green arrow. Hold Left or Right, or touch the corresponding side of the lower half, to move along a road. A blocked hop costs no life.
 
 | Mode | Buses / soot | Speed | Flood starts | Time per row | Win reward |
 |---|---|---|---|---|---|

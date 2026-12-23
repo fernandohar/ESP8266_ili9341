@@ -32,9 +32,9 @@ function shell(){
  for(let d of [-1,1]){let x=d<0?0:207;button(x,112,33,55,cream,wood,'')
  for(let i=0;i<=9;i++){let u=x+16+d*(4-i);r(u-2,137-i,5,3,ink);r(u-2,137+i,5,3,ink)}}
  box(73,226,94,17,6,deep)
- button(37,250,166,37,green,deep,'START')
- for(let i=0;i<7;i++)r(68+i,261+i,1,14-2*i,white)
- button(68,291,104,27,cream,wood,'BACK')
+ button(10,253,104,54,cream,wood,'BACK')
+ button(126,253,104,54,green,deep,'START')
+ for(let i=0;i<7;i++)r(137+i,272+i,1,14-2*i,white)
  return p
 }
 function clearing(){r(0,0,156,110,sky);disc(37,19,23,4,white);disc(35,15,12,6,white);disc(128,12,16,3,white);disc(82,71,74,36,mint);disc(0,70,50,32,green);disc(156,68,44,30,green);r(0,61,156,49,lime);r(0,62,156,3,mint);for(let x of [12,50,96,130]){r(x,71,3,2,mint);r(x+3,69,1,2,mint)}}
@@ -83,7 +83,71 @@ function descent(t){
  }
  blit(mei,30+9*t,11-t*5+[0,0,0,0,0,8,23,42][t],24*(t%6),0,24,34)
 }
-const games=[['ACORN CATCH','SCENE_ACORN_CATCH',catchGame],['TIC-TAC-TOE','SCENE_TIC_TAC_TOE',tic],['SUSUWATARI HUNT','SCENE_WHACK_A_MOLE',whack],['CAT BUS CROSS','SCENE_CAT_BUS_CROSS',cross],['SLIDE PUZZLE','SCENE_SLIDE_PUZZLE',slide],['FOUR IN A ROW','SCENE_CONNECT_FOUR',four],['FOREST DESCENT','SCENE_FOREST_DESCENT',descent]]
+const pathArt=read('forest_path')
+function forestRun(t){
+ blit(meadow,0,0,0,61,156,110)
+ for(let x=-t*8;x<156;x+=64)blit(pathArt,x,50,0,0,64,60)
+ blit(pathArt,102-8*t,58,128,0,40,30)
+ blit(nut,88,16)
+ blit(mei,25+t*7,53-[0,18,30,38,40,34,20,0][t],24*(t%6),0,24,34)
+}
+// Same assembled stand and walk poses as the race, from generate_growth.py.
+// The sheet faces left. Mirror both strides and face forward on red.
+const raceSheet=read('growth_runtime_preview')
+function race(t){
+ const light=t<5?2:t===5?1:0
+ const step=Math.min(t,5)
+ for(let y=0;y<26;y++)blit(meadow,0,y,0,101+y*3,156,1)
+ tile(51,1,54,24,deep,brown)
+ for(let i=0;i<3;i++){
+   const x=62+i*16
+   disc(x,12,7,7,ink)
+   disc(x,12,5,5,i===light?[0xff4742,gold,0x57ff62][i]:0x485356)
+   if(i===light)disc(x-2,10,1,1,white)
+ }
+ for(let [lane,stage] of [1,2,0].entries()){
+   const y=26+28*lane,foot=y+25
+   r(0,y,156,28,0xc2e46d)
+   for(let x=0;x<156;x+=6){
+     const edge=(x/6+lane)%3
+     r(x,y+5+edge,6,21-edge,0xd6a360)
+     r(x,y+7+edge,6,19-edge,0xf7ca84)
+     dot(x+2,y+10+(x+lane)%13,cream)
+   }
+   for(let x=7+lane*10;x<156;x+=38){spark(x,y+2,white);dot(x,y+2,gold)}
+   r(22,y+7,1,19,cream)
+   for(let j=0;j<5;j++)for(let k=0;k<2;k++)r(136+k*4,y+6+j*4,4,4,(j+k)%2?cream:ink)
+   const cx=24+step*[14,18,16][lane],pose=light===0?0:1+t%2
+   const h=[19,23,27][stage],srcH=[54,78,112][stage],w=Math.round(100*h/srcH)
+   disc(cx,foot,10,1,0xc28c52)
+   if(pose){disc(cx-13,foot-2,2,1,cream);dot(cx-16,foot-4,white)}
+   for(let v=0;v<h;v++)for(let u=0;u<w;u++){
+     const sx=pose*100+Math.floor(((pose?w-1-u:u)+.5)*100/w)
+     const sy=(stage+1)*116-srcH+Math.floor((v+.5)*srcH/h)
+     const c=raceSheet.data.readUInt32BE((sy*raceSheet.width+sx)*4)>>>8
+     if(c!==0xc6e8b0)dot(cx+u-Math.floor(w/2),foot-h+1+v,c)
+   }
+ }
+}
+const cafeArt=read('cafe')
+function cafe(t){
+ for(let y=0;y<110;y++)for(let x=0;x<156;x++){
+  const u=7*x,v=7*y+Math.abs(4-t)*7
+  dot(x,y,cafeArt.data.readUInt32BE((v*cafeArt.width+Math.min(u,cafeArt.width-1))*4)>>>8)
+ }
+}
+const dashBus=read('crossing_bus')
+function dash(t){
+ blit(meadow,0,0,0,0,156,110)
+ r(0,31,156,73,0xd58d49)
+ for(let y of [34,57,80])for(let x=t*4-32;x<156;x+=32)r(x,y,26,4,0xeeb76a)
+ const x=t*14-10
+ r(x,80,30,12,red);r(x+6,74,17,8,red);r(x+8,76,13,5,sky)
+ for(let i of [6,24])disc(x+i,92,4,4,ink)
+ for(let i=0;i<3;i++){let cx=(x+30*i)%92;disc(cx,48,7,9,brown);disc(cx,48,6,8,gold);r(cx-2,45,4,6,cream)}
+ for(let j=0;j<30;j++)for(let i=0;i<56;i++)blit(dashBus,144-i,54+[0,0,-10,-20,-23,-20,-10,0][t]+j,i,j,1,1)
+}
+const games=[['ACORN CATCH','SCENE_ACORN_CATCH',catchGame],['TIC-TAC-TOE','SCENE_TIC_TAC_TOE',tic],['SUSUWATARI HUNT','SCENE_WHACK_A_MOLE',whack],['CAT BUS CROSS','SCENE_CAT_BUS_CROSS',cross],['SLIDE PUZZLE','SCENE_SLIDE_PUZZLE',slide],['FOUR IN A ROW','SCENE_CONNECT_FOUR',four],['FOREST DESCENT','SCENE_FOREST_DESCENT',descent],['TRAFFIC RACE','SCENE_TRAFFIC_RACE',race],['FOREST RUN','SCENE_FOREST_RUN',forestRun],['FOREST CAFE','SCENE_FOREST_CAFE',cafe],['CAT BUS DASH','SCENE_BUS_DASH',dash]]
 function card(i,t){create(156,144);r(0,0,156,144,white);games[i][2](t);r(0,110,156,2,deep);const name=games[i][0];
  const words=name.split(' ')
  if(name.length>13 && words.length===2 && words.every(w=>w.length<=13)){

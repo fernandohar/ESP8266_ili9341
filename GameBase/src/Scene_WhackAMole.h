@@ -320,19 +320,9 @@ class Scene_WhackAMole : public GameScene {
                      (uint16_t)((millis() - stateStartMs) / 1000));
       }
 
-      showBanner("TIME UP", 130);
-
-      char buf[40];
-      _tft->fillRoundRect(20, 188, SCREENWIDTH - 40, 48, 6, colorWoodBg());
-      _tft->setTextDatum(MC_DATUM);
-      _tft->setTextColor(colorGold(), colorWoodBg());
-      snprintf(buf, sizeof(buf), "Score %d  Hits %d  Lv %d", score, hits, level);
-      _tft->drawString(buf, SCREENWIDTH / 2, 204, 2);
-      _tft->drawString("Tap to replay", SCREENWIDTH / 2, 224, 2);
-      _tft->setTextDatum(TL_DATUM);
-
-      addSound(NOTE_G4, noteDurationMs(8, 700));
-      addSound(NOTE_E4, noteDurationMs(8, 700));
+      GameResult::present(hits>WAM_WIN_HITS?"YOU WIN!":"TIME UP!",0,
+                          "%d HITS / %d PTS / LV %d",int(hits),int(score),int(level));
+      SoundPlayer::play(hits > WAM_WIN_HITS ? Buzzer::Win : Buzzer::Over);
       requestRender();
     }
 
@@ -452,8 +442,7 @@ class Scene_WhackAMole : public GameScene {
         score += WAM_POINTS_PER_HIT * level;
         drawHudField(WAM_HUD_SCORE_CX, WAM_HUD_SCORE_W, score > 999 ? 999 : score, 3);
         drawHudField(WAM_HUD_HITS_CX, WAM_HUD_HITS_W, hits > 99 ? 99 : hits, 2);
-        addSound(NOTE_E5, noteDurationMs(16, 900));
-        addSound(NOTE_G5, noteDurationMs(32, 900));
+        SoundPlayer::play(Buzzer::Hurt);
 
         int newLevel = levelForHits(hits);
         if (newLevel > level) {
@@ -463,13 +452,12 @@ class Scene_WhackAMole : public GameScene {
           countdownDigit = 0;
           hideAllMoles();
           showBanner("LEVEL UP", 130);
-          addSound(NOTE_C5, noteDurationMs(16, 900));
-          addSound(NOTE_C6, noteDurationMs(8, 900));
+          SoundPlayer::play(Buzzer::LevelUp);
         }
         return;
       }
 
-      addSound(NOTE_A3, noteDurationMs(32, 700));
+      SoundPlayer::play(Buzzer::Error);
     }
 
     // Wooden sign + TIME/SCORE/HITS labels, drawn once after a full repaint.

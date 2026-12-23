@@ -159,7 +159,7 @@ class Scene_CatBusCross : public GameScene {
             shield = false;
             protectedRow = playerRow;
             leaf->setPos(0, SCREENHEIGHT);
-            addSound(NOTE_E5, noteDurationMs(16, 900));
+            SoundPlayer::play(Buzzer::Crash);
           } else {
             onHit(now);
           }
@@ -353,12 +353,12 @@ class Scene_CatBusCross : public GameScene {
             fabsf(player->x + 12 - acorns[i]->x - 7) <= 13) {
           collected[i] = true;
           acorns[i]->setPos(0, SCREENHEIGHT);
-          addSound(NOTE_G5, noteDurationMs(16, 900));
+          SoundPlayer::play(Buzzer::Bonus);
         }
       }
       if (playerRow == 2 && !leafTaken && fabsf(player->x + 12 - 160) <= 13) {
         leafTaken = shield = true;
-        addSound(NOTE_E5, noteDurationMs(16, 900));
+        SoundPlayer::play(Buzzer::Shield);
       }
       if (shield) leaf->setPos(player->x + 4, player->y - 5);
     }
@@ -453,7 +453,7 @@ class Scene_CatBusCross : public GameScene {
       if (hop && now - lastHopMs >= CBC_HOP_COOLDOWN_MS) {
         lastHopMs = now;
         if (!canHop()) {
-          addSound(NOTE_A3, noteDurationMs(32, 700));
+          SoundPlayer::play(Buzzer::Error);
           return;
         }
         placePlayer(playerRow + 1);
@@ -461,7 +461,7 @@ class Scene_CatBusCross : public GameScene {
           dodged++;
         }
         drawScore();
-        addSound(NOTE_G4, noteDurationMs(16, 900));
+        SoundPlayer::play(Buzzer::Hop);
         requestRender();
       }
     }
@@ -681,8 +681,7 @@ class Scene_CatBusCross : public GameScene {
       protectedRow = -1;
       leaf->setPos(0, SCREENHEIGHT);
       attemptsLeft--;
-      addSound(NOTE_A3, noteDurationMs(8, 700));
-      addSound(NOTE_E3, noteDurationMs(8, 700));
+      SoundPlayer::play(Buzzer::LifeLost);
 
       if (attemptsLeft <= 0) {
         loseRound();
@@ -735,15 +734,13 @@ class Scene_CatBusCross : public GameScene {
     void winRound() {
       state = CBC_STATE_WON;
       int reward = (4 + attemptsLeft * 2) * CBC_RULES[mode].multiplier;
+      int baseReward=reward;
       for (bool taken : collected) if (taken) reward += 2;
       GameResult::report(GAME_RESULT_WIN, reward);
       mlLogGameEnd(SCENE_CAT_BUS_CROSS, GAME_RESULT_WIN, dodged, attemptsLeft,
                    (uint16_t)((millis() - roundStartMs) / 1000));
-      addSound(NOTE_C5, noteDurationMs(8, 800));
-      addSound(NOTE_E5, noteDurationMs(8, 800));
-      addSound(NOTE_G5, noteDurationMs(8, 800));
-      showBanner("GOAL!");
-      showEndHint();
+      SoundPlayer::play(Buzzer::Win);
+      GameResult::present("GOAL!",reward-baseReward,"%d DODGED",int(dodged));
     }
 
     void loseRound() {
@@ -751,11 +748,10 @@ class Scene_CatBusCross : public GameScene {
       GameResult::report(GAME_RESULT_LOSS, 0);
       mlLogGameEnd(SCENE_CAT_BUS_CROSS, GAME_RESULT_LOSS, dodged, 0,
                    (uint16_t)((millis() - roundStartMs) / 1000));
-      addSound(NOTE_A3, noteDurationMs(4, 600));
+      SoundPlayer::play(Buzzer::Over);
       resetPlayer();
       drawScore();
-      showBanner("OVER");
-      showEndHint();
+      GameResult::present("GAME OVER",0,"%d DODGED",int(dodged));
     }
 };
 

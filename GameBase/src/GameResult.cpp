@@ -1,4 +1,21 @@
 #include "GameResult.h"
+#include <stdio.h>
+#include <stdarg.h>
+
+static RoundSummary result = {};
+static bool requested=false;
+void GameResult::present(const char *title, int bonus, const char *format, ...) {
+  snprintf(result.title,sizeof result.title,"%s",title);
+  va_list args;
+  va_start(args,format);
+  vsnprintf(result.detail,sizeof result.detail,format,args);
+  va_end(args);
+  result.bonus=bonus;
+  requested=true;
+}
+
+bool GameResult::consumeSummaryRequest() { bool show=requested; requested=false; return show; }
+const RoundSummary &GameResult::summary() { return result; }
 
 static GameOutcome s_outcome = GAME_RESULT_NONE;
 static int s_coinsOwed = 0;
@@ -33,6 +50,8 @@ int GameResult::happiness() {
 }
 
 void GameResult::clear() {
+  result = {};
+  requested=false;
   s_outcome = GAME_RESULT_NONE;
   s_coinsOwed = 0;
   s_happiness = -1;

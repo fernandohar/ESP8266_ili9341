@@ -297,8 +297,7 @@ class Scene_PetTotoro : public GameScene {
         return;
       }
 
-      // Play sub-menu (game picker) is likewise modal; Home backs out to the
-      // carousel menu.
+      // In Play, Home starts the selected game and the Back button exits.
       if (playOpen) {
         updatePlayMenu(isTouching, input, now, needChangeScene, nextSceneIndex);
         wasTouching = isTouching;
@@ -322,7 +321,10 @@ class Scene_PetTotoro : public GameScene {
       if (white() && !isTouching && !dropping && !dragging && !PetTotoroState::isSick() &&
           pets[0].avatar && PetTotoroState::stats().hunger>=PET_HUNGRY_POSE_THRESHOLD) {
         if (input.leftPressed || input.rightPressed) endGather(now);
-        if (input.rightPressed) startHop(pets[0],now);
+        if (input.rightPressed) {
+          startHop(pets[0],now);
+          SoundPlayer::play(Buzzer::Hop);
+        }
         if (input.leftPressed) {
           cancelDrag();
           Pet &p=pets[0];
@@ -554,11 +556,15 @@ class Scene_PetTotoro : public GameScene {
       skyCheckedMs = millis();
       setBackgroundAsset(ForestSky::apply(skyMix));
       invalidateBackgroundCache();
-      drawBackgroundAsset(backgroundAsset);
+      const bool hasReward=GameResult::pending();
+      const bool returnToPlay=launchedGame==SCENE_FOREST_CAFE || (launchedGame>=0 && hasReward);
+      launchedGame=-1;
+      if(!returnToPlay) drawBackgroundAsset(backgroundAsset);
 
       pets[0].avatar = NULL;
       eyeAttach = NULL;
       menuOpen = false;
+      SoundPlayer::setGameMusic(0);
       playOpen = false;
       petPressed = false;
       dragging = false;
@@ -629,6 +635,14 @@ class Scene_PetTotoro : public GameScene {
         startEating(millis());
       }
 
+      if(returnToPlay) {
+        // Acknowledge results directly in Play, without a second reward toast.
+        if(hasReward) PetSave::save();
+        rewardToastUntilMs=0;
+        wasTouching=true;
+        openPlayMenu();
+        return;
+      }
       renderFullScreen();
       if (PetTotoroState::isSick()) {
         drawSickBanner();
@@ -2524,24 +2538,27 @@ class Scene_PetTotoro : public GameScene {
       menuSteps=menuPhase=0;
       menuContact=false;
       menuOpen = true;
+      SoundPlayer::setGameMusic(0);
       playOpen = false;
       refreshCareHint();
       cancelDrag();  // the menu is modal, so never leave the pet hanging mid-air
       repaintRoom();
       drawMenu();
-      addSound(NOTE_C5, noteDurationMs(24, 900));
+      SoundPlayer::play(Buzzer::Select);
     }
 
     void openPlayMenu() {
       playOpen = true;
       menuOpen = false;
       playPicker.open(millis());
+      SoundPlayer::setGameMusic(playPicker.scene(), true);
       drawPlayMenu();
-      addSound(NOTE_C5, noteDurationMs(24, 900));
+      SoundPlayer::play(Buzzer::Select);
     }
 
     void closeOverlays() {
       menuOpen = false;
+      SoundPlayer::setGameMusic(0);
       playOpen = false;
       repaintRoom();
     }
@@ -2596,6 +2613,7 @@ class Scene_PetTotoro : public GameScene {
     // ---- Play sub-menu (game picker) ---------------------------------------
 
     PlayCarousel playPicker;
+    int launchedGame=-1;
 
     void drawPlayMenu(bool full = true, bool selected = false) {
       int y0 = full ? 0 : PlayCarousel::top;
@@ -2620,20 +2638,25 @@ class Scene_PetTotoro : public GameScene {
       uint16_t x=0, y=0;
       bool valid = down && getTouchPoint(_tft, &x, &y);
       auto action = playPicker.contact(down, wasTouching, valid, x, y);
-      if (input.homePressed || action==PlayCarousel::Back) {
+      if (action==PlayCarousel::Back) {
         openMenu();
         return;
       }
       if (input.leftPressed || action==PlayCarousel::Previous) playPicker.step(-1);
       if (input.rightPressed || action==PlayCarousel::Next) playPicker.step(1);
-      if (action==PlayCarousel::Start && !playPicker.turning()) {
-        addSound(NOTE_G5, noteDurationMs(8, 800));
-        addSound(NOTE_C5, noteDurationMs(8, 800));
+      auto refresh = playPicker.tick(now);
+      if (playPicker.shouldStart(input.homePressed, action)) {
+        SoundPlayer::play(Buzzer::Select);
         *change = true;
         *scene = playPicker.scene();
+        launchedGame = *scene;
         return;
       }
-      auto refresh = playPicker.tick(now);
+      if (playPicker.turning()) SoundPlayer::setGameMusic(0);
+      else if (refresh == PlayCarousel::Selected) {
+        SoundPlayer::play(Buzzer::Select);
+        SoundPlayer::setGameMusic(playPicker.scene(), true);
+      }
       if (refresh!=PlayCarousel::Idle)
         drawPlayMenu(false, refresh==PlayCarousel::Selected);
     }

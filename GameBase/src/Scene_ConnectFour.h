@@ -567,7 +567,7 @@ class Scene_ConnectFour : public GameScene {
         return;
       }
       if (!columnOpen(col)) {
-        addSound(NOTE_E4, noteDurationMs(32, 600));
+        SoundPlayer::play(Buzzer::Error);
         return;
       }
       startDrop(col, turn);
@@ -735,10 +735,8 @@ class Scene_ConnectFour : public GameScene {
                      sessionSeconds());
       }
       drawTurnBannerCleared();
-      drawResult(msg);
-      addSound(NOTE_E5, noteDurationMs(10, 900));
-      addSound(NOTE_G5, noteDurationMs(10, 900));
-      addSound(NOTE_C6, noteDurationMs(10, 900));
+      GameResult::present(msg,0,"%d MOVES",int(moveCount));
+      SoundPlayer::play(numPlayers == 1 && winner != CONNECT4_TOTORO ? Buzzer::Over : Buzzer::Win);
     }
 
     void endDraw() {
@@ -755,7 +753,7 @@ class Scene_ConnectFour : public GameScene {
                      sessionSeconds());
       }
       drawTurnBannerCleared();
-      drawResult("DRAW");
+      GameResult::present("DRAW",0,"%d MOVES",int(moveCount));
       addSound(NOTE_E4, noteDurationMs(8, 700));
       addSound(NOTE_E4, noteDurationMs(8, 700));
     }

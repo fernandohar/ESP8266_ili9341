@@ -249,7 +249,7 @@ class Scene_TicTacToe : public GameScene {
       renderFullScreen();
       drawTitle();
       drawTurnStatus();
-      addSound(NOTE_C5, noteDurationMs(16, 800));
+      SoundPlayer::play(Buzzer::Select);
     }
 
     void handlePlayTouch(uint16_t x, uint16_t y) {
@@ -430,9 +430,8 @@ class Scene_TicTacToe : public GameScene {
       GameOutcome outcome = playerWon ? GAME_RESULT_WIN : GAME_RESULT_LOSS;
       GameResult::report(outcome, playerWon ? TTT_WIN_COINS : 0);
       mlLogGameEnd(SCENE_TIC_TAC_TOE, outcome, boardMoveCount(), numPlayers, gameSessionSeconds());
-      drawResult(msg);
-      addSound(NOTE_G5, noteDurationMs(8, 800));
-      addSound(NOTE_C6, noteDurationMs(8, 800));
+      GameResult::present(msg,0,"%d MOVES",int(boardMoveCount()));
+      SoundPlayer::play(playerWon ? Buzzer::Win : Buzzer::Over);
     }
 
     void endDraw() {
@@ -441,7 +440,7 @@ class Scene_TicTacToe : public GameScene {
       state = TTT_STATE_DRAW;
       GameResult::report(GAME_RESULT_LOSS, 0);  // consolation reward for a draw
       mlLogGameEnd(SCENE_TIC_TAC_TOE, GAME_RESULT_LOSS, boardMoveCount(), numPlayers, gameSessionSeconds());
-      drawResult("DRAW");
+      GameResult::present("DRAW",0,"%d MOVES",int(boardMoveCount()));
       addSound(NOTE_E4, noteDurationMs(8, 700));
       addSound(NOTE_E4, noteDurationMs(8, 700));
     }

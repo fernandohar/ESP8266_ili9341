@@ -9,9 +9,7 @@
 #include "TouchCalibration.h"
 #include "PetSave.h"
 
-// Settings screen. Currently exposes touch calibration, reachable either by
-// tapping the on-screen button or by pressing the Left hardware button (handy
-// when touch is miscalibrated and the button can't be tapped reliably).
+// Touch or Right opens Sound. Left still calibrates from the main page.
 class Scene_Settings : public GameScene {
   public:
     Scene_Settings(TFT_eSPI *tft) {
@@ -24,6 +22,33 @@ class Scene_Settings : public GameScene {
       if (input.homePressed) {
         *needChangeScene = true;
         *nextSceneIndex = SCENE_PET_TOTORO;
+        return;
+      }
+
+      uint16_t touchX = 0, touchY = 0;
+      bool tap = isTouching && !wasTouching && millis() > suppressTouchUntilMs &&
+                 getTouchPoint(_tft, &touchX, &touchY);
+      wasTouching = isTouching;
+      bool inColumn = tap && touchX >= BTN_X && touchX < BTN_X + BTN_W;
+      if (soundPage) {
+        if (input.leftPressed || (inColumn && touchY >= 238 && touchY < 280)) {
+          initScene();
+        } else if (inColumn && touchY >= 58 && touchY < 220) {
+          int row = (touchY - 58) / 54;
+          if ((touchY - 58) % 54 < 44) {
+            if (row < 2 && touchX >= BTN_X + 44 && touchX < BTN_X + BTN_W - 44)
+              return;
+            bool saved = row == 2 ? SoundPlayer::togglePitch()
+              : SoundPlayer::adjustVolume(soundOption(row), touchX < SCREENWIDTH / 2 ? -1 : 1);
+            drawSoundPage(saved);
+          }
+        }
+        return;
+      }
+      if (input.rightPressed || (inColumn && touchY >= 46 && touchY < 87)) {
+        resetArmed = false;
+        soundPage = true;
+        drawSoundPage(true);
         return;
       }
 
@@ -40,31 +65,16 @@ class Scene_Settings : public GameScene {
         return;
       }
 
-      if (isTouching && !wasTouching && millis() > suppressTouchUntilMs) {
-        uint16_t touchX = 0;
-        uint16_t touchY = 0;
-        if (getTouchPoint(_tft, &touchX, &touchY)) {
+      if (!tap) return;
 #if defined(TINYML_GESTURE_LOG)
-          if (inGestureButton(touchX, touchY)) {
-            *needChangeScene = true;
-            *nextSceneIndex = SCENE_GESTURE_CAPTURE;
-            return;
-          }
-#endif
-          if (inCalButton(touchX, touchY)) {
-            calibrate();
-            return;
-          }
-          if (inResetButton(touchX, touchY)) {
-            handleResetTap();
-            wasTouching = isTouching;
-            return;
-          }
-        }
+      if (inGestureButton(touchX, touchY)) {
+        *needChangeScene = true;
+        *nextSceneIndex = SCENE_GESTURE_CAPTURE;
+        return;
       }
-      wasTouching = isTouching;
-#else
-      (void)isTouching;
+#endif
+      if (inCalButton(touchX, touchY)) calibrate();
+      else if (inResetButton(touchX, touchY)) handleResetTap();
 #endif
     }
 
@@ -72,6 +82,8 @@ class Scene_Settings : public GameScene {
     void render() {}
 
     void initScene() {
+      soundPage = false;
+      _tft->setTextSize(1);
       wasTouching = false;
       suppressTouchUntilMs = millis() + 500;
       resetArmed = false;
@@ -82,7 +94,8 @@ class Scene_Settings : public GameScene {
 
       _tft->setTextDatum(MC_DATUM);
       _tft->setTextColor(TFT_WHITE, bg);
-      _tft->drawString("Settings", SCREENWIDTH / 2, 40, 4);
+      _tft->drawString("Settings", SCREENWIDTH / 2, 23, 4);
+      drawSoundButton(46, 41, "Sound", rgb565(38, 112, 92));
 
 #if defined(TINYML_GESTURE_LOG)
       uint16_t gestureColor = rgb565(90, 140, 110);
@@ -121,10 +134,59 @@ class Scene_Settings : public GameScene {
     }
 
   private:
+    bool soundPage = false;
+
+    static SoundPlayer::Option soundOption(int row) {
+      static const SoundPlayer::Option options[] = {
+        SoundPlayer::Music, SoundPlayer::Effects, SoundPlayer::HighPitch
+      };
+      return options[row];
+    }
+
+    void drawSoundButton(int y, int h, const char *text, uint16_t color) {
+      _tft->fillRoundRect(BTN_X, y, BTN_W, h, 7, color);
+      _tft->drawRoundRect(BTN_X, y, BTN_W, h, 7, TFT_WHITE);
+      _tft->setTextColor(TFT_WHITE, color);
+      _tft->drawString(text, SCREENWIDTH / 2, y + h / 2, 2);
+    }
+
+    void drawSoundPage(bool saved) {
+      _tft->fillScreen(bgColor());
+      _tft->setTextDatum(MC_DATUM);
+      _tft->setTextColor(TFT_WHITE, bgColor());
+      _tft->drawString("Sound", 120, 26, 4);
+      const char *levels[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
+      const uint16_t green = rgb565(38,112,92);
+      for (int i = 0; i < 2; ++i) {
+        const int y = 58 + 54*i;
+        const uint8_t level = SoundPlayer::volume(soundOption(i));
+        for (int side = 0; side < 2; ++side) {
+          int x = side ? BTN_X + BTN_W - 44 : BTN_X;
+          uint16_t color = level == (side ? 3 : 0) ? rgb565(74,80,100) : green;
+          _tft->fillRoundRect(x, y, 44, 44, 7, color);
+          _tft->setTextColor(TFT_WHITE, color);
+          _tft->drawString(side ? "+" : "-", x + 22, y + 22, 4);
+        }
+        _tft->setTextColor(TFT_WHITE, bgColor());
+        _tft->drawString(i ? "Effects" : "Music", 120, y + 11, 2);
+        _tft->drawString(levels[level], 120, y + 32, 2);
+      }
+      drawSoundButton(166, 44, SoundPlayer::enabled(SoundPlayer::HighPitch)
+                      ? "Pitch   HIGH" : "Pitch   NORMAL", green);
+      drawSoundButton(238, 42, "Back", rgb565(56,83,113));
+      _tft->setTextColor(saved ? TFT_WHITE : TFT_RED, bgColor());
+      _tft->drawString(saved ? "Home = Exit" : "Could not save", 120, 301, 2);
+      _tft->setTextDatum(TL_DATUM);
+    }
+
     static const int16_t BTN_X = 30;
-    static const int16_t BTN_Y = 96;
+#if defined(TINYML_GESTURE_LOG)
+    static const int16_t BTN_Y = 130;
+#else
+    static const int16_t BTN_Y = 110;
+#endif
     static const int16_t BTN_W = 180;
-    static const int16_t BTN_H = 56;
+    static const int16_t BTN_H = 38;
 
     static const int16_t RESET_BTN_Y = 196;
     static const int16_t RESET_BTN_H = 52;
@@ -132,7 +194,7 @@ class Scene_Settings : public GameScene {
 #if defined(TINYML_GESTURE_LOG)
     // Squeezed into the gap between the title and the calibrate button; only the
     // capture build has it.
-    static const int16_t GESTURE_BTN_Y = 58;
+    static const int16_t GESTURE_BTN_Y = 93;
     static const int16_t GESTURE_BTN_H = 30;
 #endif
 

@@ -19,9 +19,13 @@
 #define SCENE_FOREST_DESCENT 11
 // Date & time entry, shown at boot while the clock is not set.
 #define SCENE_INITIAL_SETUP 12
+#define SCENE_TRAFFIC_RACE 13
+#define SCENE_FOREST_RUN 14
+#define SCENE_FOREST_CAFE 15
+#define SCENE_BUS_DASH 16
 // Dev-only labelled gesture capture, registered only in the TINYML_GESTURE_LOG
 // build and reachable from Settings. Always appended last, so it keeps the
 // highest index.
-#define SCENE_GESTURE_CAPTURE 13
+#define SCENE_GESTURE_CAPTURE 17
 
 #endif

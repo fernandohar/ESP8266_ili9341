@@ -200,11 +200,11 @@ class Scene_AcornCatch : public GameScene {
         if ((now - stateStartMs) > INTRO_INPUT_GRACE_MS) {
           if (input.leftPressed) {
             selectedMode = (selectedMode + ACORN_MODE_COUNT - 1) % ACORN_MODE_COUNT;
-            addSound(NOTE_A4, noteDurationMs(24, 700));
+            SoundPlayer::play(Buzzer::Select);
             drawModeSelect();
           } else if (input.rightPressed) {
             selectedMode = (selectedMode + 1) % ACORN_MODE_COUNT;
-            addSound(NOTE_A4, noteDurationMs(24, 700));
+            SoundPlayer::play(Buzzer::Select);
             drawModeSelect();
           } else if (input.homePressed) {
             mode = (AcornMode)selectedMode;
@@ -219,7 +219,7 @@ class Scene_AcornCatch : public GameScene {
               if (picked >= 0) {
                 selectedMode = picked;
                 mode = (AcornMode)selectedMode;
-                addSound(NOTE_A4, noteDurationMs(24, 700));
+                SoundPlayer::play(Buzzer::Select);
                 startGame(now);
                 wasTouching = isTouching;
                 return;
@@ -767,10 +767,8 @@ class Scene_AcornCatch : public GameScene {
       logMlGameEnd(GAME_RESULT_WIN);
 
       updateHudAvatars(millis());
-      showResultScreen("YOU WIN", coinsEarned, "COINS");
-      addSound(NOTE_G5, noteDurationMs(4, 800));
-      addSound(NOTE_C6, noteDurationMs(4, 800));
-      addSound(NOTE_E6, noteDurationMs(2, 800));
+      GameResult::present("YOU WIN!",0,"%d ACORNS / %ds LEFT",score,secondsLeft);
+      SoundPlayer::play(Buzzer::Win);
       requestRender();
     }
 
@@ -784,9 +782,8 @@ class Scene_AcornCatch : public GameScene {
       freezeGameplay();
       resetHudCache();
       updateHudAvatars(millis());
-      showEndMessage("TIME UP", "GAME OVER");
-      addSound(NOTE_G3, noteDurationMs(4, 600));
-      addSound(NOTE_E3, noteDurationMs(4, 600));
+      GameResult::present("TIME UP!",0,"%d ACORNS",score);
+      SoundPlayer::play(Buzzer::Over);
       requestRender();
     }
 
@@ -806,9 +803,8 @@ class Scene_AcornCatch : public GameScene {
       logMlGameEnd(GAME_RESULT_WIN);
 
       updateHudAvatars(millis());
-      showResultScreen("TIME UP", coinsEarned, "COINS");
-      addSound(NOTE_G5, noteDurationMs(6, 800));
-      addSound(NOTE_C6, noteDurationMs(4, 800));
+      GameResult::present("TIME UP!",0,"%d ACORNS",score);
+      SoundPlayer::play(Buzzer::Win);
       requestRender();
     }
 
@@ -830,9 +826,8 @@ class Scene_AcornCatch : public GameScene {
       logMlGameEnd(GAME_RESULT_WIN);
 
       updateHudAvatars(millis());
-      showResultScreen("GAME OVER", coinsEarned, "COINS");
-      addSound(NOTE_G3, noteDurationMs(6, 600));
-      addSound(NOTE_E3, noteDurationMs(6, 600));
+      GameResult::present("GAME OVER",0,"%d ACORNS / %ds",score,survivedSec);
+      SoundPlayer::play(Buzzer::Over);
       requestRender();
     }
 
@@ -1043,7 +1038,7 @@ class Scene_AcornCatch : public GameScene {
       meiVy = MEI_JUMP_V;
       meiY = player->y;
       lastMeiJumpMs = now;
-      addSound(NOTE_C5, noteDurationMs(16, 900));
+      SoundPlayer::play(Buzzer::Jump);
     }
 
     // Integrate Mei's jump arc on physics steps; full horizontal air control is
@@ -1382,7 +1377,7 @@ class Scene_AcornCatch : public GameScene {
           score++;
           caughtCount++;
           addAcornTimeBonus();
-          addSound(NOTE_E5, noteDurationMs(16, 900));
+          SoundPlayer::play(Buzzer::Coin);
           deactivateAcorn(i);
           updateHudAvatars(millis());
           if (mode == ACORN_MODE_COLLECTOR && score >= ACORN_CATCH_TARGET) {
@@ -1414,8 +1409,7 @@ class Scene_AcornCatch : public GameScene {
           int lost = (score < SOOT_PENALTY) ? score : SOOT_PENALTY;
           triggerScatter(lost);           // explosion effect
           score -= lost;                  // never below zero; no score game-over
-          addSound(NOTE_A3, noteDurationMs(8, 700));
-          addSound(NOTE_E3, noteDurationMs(8, 700));
+          SoundPlayer::play(mode == ACORN_MODE_SURVIVAL ? Buzzer::LifeLost : Buzzer::Crash);
           deactivateSoot(i);
 
           if (mode == ACORN_MODE_SURVIVAL) {
@@ -1441,7 +1435,7 @@ class Scene_AcornCatch : public GameScene {
           } else {
             chuStunUntilMs = millis() + CHU_STUN_MS;
           }
-          addSound(NOTE_C4, noteDurationMs(8, 600));
+          SoundPlayer::play(Buzzer::Hurt);
           deactivateSoot(i);
           requestRender();
         }

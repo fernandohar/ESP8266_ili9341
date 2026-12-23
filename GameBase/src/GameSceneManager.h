@@ -5,11 +5,12 @@
 #define UPDATES_DT 1000 / UPDATES_PER_SECOND
 #define MAX_FRAMESKIP 5
 // Keep headroom for development scenes. appendScene() does not bounds-check.
-#define MAXSCENES 16
+#define MAXSCENES 18
 
 //#define DEBUG_SCENEMANAGER
 #include <Arduino.h>
 #include "GameScene.h"
+#include "GameResult.h"
 #include "Input.h"
 #include "SoundPlayer.h"
 #include "PetSave.h"
@@ -74,6 +75,11 @@ class GameSceneManager {
         SoundPlayer::update();
 #endif
         _currentScenePtr->update(isTouching, &needChangeScene, &_nextSceneIndex);
+        // Leave only after gameplay and telemetry have finished this tick.
+        if (_currentSceneIndex != SCENE_COIN_REWARD && GameResult::consumeSummaryRequest()) {
+          needChangeScene = true;
+          _nextSceneIndex = SCENE_COIN_REWARD;
+        }
         if (needChangeScene && _nextSceneIndex != -1) {
           changeScene(_nextSceneIndex);
           needChangeScene = false;
@@ -111,6 +117,7 @@ class GameSceneManager {
     }
 
     void changeScene(unsigned sceneIndex) {
+      SoundPlayer::setGameMusic(0);
       if (_currentSceneIndex >= 0) {
         // Persist coins + pet stats when leaving a scene so progress survives
         // reboots (scene changes are user-paced, so this won't thrash NVS).
@@ -120,6 +127,7 @@ class GameSceneManager {
       _currentSceneIndex = sceneIndex;
       _currentScenePtr = _scenes[_currentSceneIndex];
       _currentScenePtr->initScene();
+      SoundPlayer::setGameMusic(sceneIndex);
       Input::syncEdges();
 #if defined(GESTURE_TOUCH_SAMPLER)
       // A touch that spans the transition must not be recorded as a gesture in

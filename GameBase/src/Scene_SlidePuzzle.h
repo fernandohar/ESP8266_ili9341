@@ -146,7 +146,7 @@ class Scene_SlidePuzzle : public GameScene {
         if (cell >= 0 && slideTile(cell)) {
           moveCount++;
           drawMoves(false);
-          addSound(NOTE_E5, noteDurationMs(32, 900));
+          SoundPlayer::play(Buzzer::Select);
           if (isSolved()) {
             finishWin(now);
             wasTouching = isTouching;
@@ -492,29 +492,24 @@ class Scene_SlidePuzzle : public GameScene {
       int coins = (elapsed < PUZZLE_TARGET_MS) ? PUZZLE_FAST_WIN_COINS : PUZZLE_SLOW_WIN_COINS;
 
       drawBoard(true);
-      snprintf(verdict1, sizeof(verdict1), "SOLVED IN %ds - %d moves", seconds, moveCount);
-      snprintf(verdict2, sizeof(verdict2), "+%d coins - tap to replay", coins);
-      drawVerdict(colorGold());
+
 
       GameResult::report(GAME_RESULT_WIN, coins);
+      GameResult::present("SOLVED!",coins-PUZZLE_SLOW_WIN_COINS,"%ds / %d MOVES",seconds,int(moveCount));
       mlLogGameEnd(SCENE_SLIDE_PUZZLE, GAME_RESULT_WIN, moveCount, (int)mode, (uint16_t)seconds);
-      addSound(NOTE_E5, noteDurationMs(10, 900));
-      addSound(NOTE_G5, noteDurationMs(10, 900));
-      addSound(NOTE_C6, noteDurationMs(10, 900));
+      SoundPlayer::play(Buzzer::Win);
     }
 
     void finishTimeout(unsigned long now) {
       state = PUZZLE_STATE_LOSE;
       int seconds = (int)((now - startMs) / 1000);
 
-      snprintf(verdict1, sizeof(verdict1), "TIME UP - %d moves", moveCount);
-      snprintf(verdict2, sizeof(verdict2), "Tap to try again");
-      drawVerdict(colorUrgent());
+
 
       GameResult::report(GAME_RESULT_LOSS, 0);
+      GameResult::present("TIME UP!",0,"%d MOVES",int(moveCount));
       mlLogGameEnd(SCENE_SLIDE_PUZZLE, GAME_RESULT_LOSS, moveCount, (int)mode, (uint16_t)seconds);
-      addSound(NOTE_E4, noteDurationMs(8, 700));
-      addSound(NOTE_C4, noteDurationMs(8, 700));
+      SoundPlayer::play(Buzzer::Over);
     }
 };
 

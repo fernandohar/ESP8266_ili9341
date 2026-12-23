@@ -25,6 +25,10 @@
 #include "Scene_SlidePuzzle.h"
 #include "Scene_ConnectFour.h"
 #include "Scene_ForestDescent.h"
+#include "Scene_TrafficRace.h"
+#include "Scene_ForestRun.h"
+#include "Scene_ForestCafe.h"
+#include "Scene_BusDash.h"
 #include "Scene_InitialSetup.h"
 #if defined(TINYML_GESTURE_LOG)
 #include "Scene_GestureCapture.h"
@@ -328,8 +332,12 @@ void setup() {
   manager->appendScene(new Scene_ConnectFour(tft));         // 10 - Four in a Row
   manager->appendScene(new Scene_ForestDescent(tft));       // 11 - Forest Descent
   manager->appendScene(new Scene_InitialSetup(tft));        // 12 - Initial setup
+  manager->appendScene(new Scene_TrafficRace(tft));         // 13 - Traffic Race
+  manager->appendScene(new Scene_ForestRun(tft));           // 14 - Forest Run
+  manager->appendScene(new Scene_ForestCafe(tft));          // 15 - Forest Cafe
+  manager->appendScene(new Scene_BusDash(tft));            // 16 - Cat Bus Dash
 #if defined(TINYML_GESTURE_LOG)
-  manager->appendScene(new Scene_GestureCapture(tft));      // 13 - Gesture capture
+  manager->appendScene(new Scene_GestureCapture(tft));      // 17 - Gesture capture
 #endif
 
   // Ask for the date and time after a factory reset (nothing saved yet) and
