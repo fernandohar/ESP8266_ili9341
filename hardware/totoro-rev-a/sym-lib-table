@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "totoro")(type "KiCad")(uri "${KIPRJMOD}/totoro.kicad_sym")(options "")(descr "Rev A symbols with board-specific pin types"))
+)
