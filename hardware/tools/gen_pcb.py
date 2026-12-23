@@ -57,7 +57,7 @@ PLACEMENT = {
     "TP2": (10.0, 13.0, 0, "F"),
     "TP3": (2.0, 37.0, 0, "F"),
     "TP4": (6.8, 13.0, 0, "F"),
-    # ESP32-S3-WROOM-1U in the middle, antenna socket at the top.
+    # ESP32-S3-WROOM-1: PCB antenna toward the case top (y=0); batteries stay on the back below.
     "U1": (22.0, 20.6, 0, "F"),
     "C7": (13.2, 33.4, 0, "F"),
     "C8": (16.2, 33.4, 0, "F"),
@@ -98,13 +98,15 @@ PLACEMENT = {
     "C17": (10.0, 40.6, 0, "F"),
     "R20": (10.2, 45.6, 90, "F"),
     "J4": (3.8, 49.4, 270, "F"),
-    # Buttons below the screen.
-    "SW3": (8.4, 58.0, 0, "F"),
-    "SW4": (22.0, 58.0, 0, "F"),
-    "SW5": (35.6, 58.0, 0, "F"),
-    "R8": (15.0, 54.0, 0, "F"),
-    "R9": (26.2, 54.0, 0, "F"),
-    "R10": (29.4, 54.0, 0, "F"),
+    # Buttons below the screen: LEFT | MODE | HOME | RIGHT on a gentle arc.
+    "SW3": (6.0, 58.0, 0, "F"),
+    "SW4": (15.0, 58.0, 0, "F"),
+    "SW6": (29.0, 58.0, 0, "F"),
+    "SW5": (38.0, 58.0, 0, "F"),
+    "R8": (11.0, 54.0, 0, "F"),
+    "R9": (20.0, 54.0, 0, "F"),
+    "R21": (34.0, 54.0, 0, "F"),
+    "R10": (41.0, 54.0, 0, "F"),
     "H1": (3.0, 65.0, 0, "F"),
     "H2": (41.0, 65.0, 0, "F"),
     # Back: the 3xAAA holder (placed by its outline, see place_battery).

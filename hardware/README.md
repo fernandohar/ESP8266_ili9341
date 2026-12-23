@@ -1,7 +1,7 @@
 # Digital Pet Totoro — handheld hardware (Rev A)
 
 A compact, Tamagotchi-style handheld for the Totoro digital pet: a 2.0" IPS
-capacitive touchscreen, three buttons, a speaker, a step counter for walking the
+capacitive touchscreen, four front buttons, a speaker, a step counter for walking the
 pet, and a real-time clock so the pet keeps living while the screen is off. It
 runs on three AAA cells in a 3D-printed case.
 
@@ -14,7 +14,7 @@ the parts in hand before the first order.
 
 | Area | Choice | Why |
 |---|---|---|
-| MCU | ESP32-S3-WROOM-1U-N16R8 (16 MB flash, 8 MB PSRAM) + stick-on flex antenna | Native USB, room for WAV audio, sprites and the TinyML gestures; pre-certified radio module. On a board this small every edge is next to the batteries, screen frame or ground plane, so the U.FL version with an antenna stuck inside the case wall replaces the PCB antenna. |
+| MCU | ESP32-S3-WROOM-1-N16R8 (16 MB flash, 8 MB PSRAM, PCB antenna) | Native USB, room for WAV audio, sprites and the TinyML gestures; pre-certified radio module. The module is placed with the antenna end toward the top of the case, with a board-edge keepout so metal and the AAA pack stay out of the radiating clearance. |
 | Screen | BuyDisplay ER-TFT020-3 + ER-TPC020-3: 2.0" IPS, 240×320, ST7789, capacitive touch | Same 240×320 resolution as today, so the game's graphics carry over. Published datasheet, sold in single units. |
 | Batteries | 3×AAA (alkaline or NiMH), Keystone 2479 holder on the back of the board | No lithium cell, so shipping and certification stay simple. |
 | Power | Schottky OR of battery and USB, then a TPS63001 buck-boost to 3.3 V | Three AAA cells span ~4.8 V (fresh) to ~2.7 V (flat), crossing 3.3 V. |
@@ -57,13 +57,13 @@ step-counter bus back-powering it.
 | 0 | BOOT | Boot button to GND, 10 kΩ pull-up |
 | 1 / 2 | I2C_SDA / I2C_SCL | DS3231 (0x68), LSM6DSL (0x6A); 4.7 kΩ pull-ups to 3V3 |
 | 4 | BAT_ADC | Battery ÷2 (1 MΩ / 1 MΩ, 100 nF), ADC1 |
-| 5 / 6 / 7 | BTN_LEFT / BTN_HOME / BTN_RIGHT | Active low, 100 kΩ pull-ups; RTC GPIOs so they wake the chip |
+| 5 / 6 / 7 / 15 | BTN_LEFT / BTN_MODE / BTN_RIGHT / BTN_HOME | Active low, 100 kΩ pull-ups; RTC GPIOs so they wake the chip |
 | 8 / 13 | CTP_SDA / CTP_SCL | Touch controller bus; 4.7 kΩ pull-ups to DISP_3V3 |
 | 9 | TFT_DC | |
 | 10 | TFT_CS | |
 | 11 / 12 | SPI_MOSI / SPI_SCK | Display is write-only, so no MISO |
 | 14 | TFT_RST | |
-| 15 | RTC_INT | DS3231 alarm, wakes from deep sleep |
+| 3 | RTC_INT | DS3231 alarm, wakes from deep sleep |
 | 16 / 17 | IMU_INT1 / IMU_INT2 | Step / tap / wrist-tilt events, wake from deep sleep |
 | 18 | TOUCH_INT | Touch interrupt, wakes from deep sleep |
 | 19 / 20 | USB_DM / USB_DP | Native USB |
@@ -108,18 +108,18 @@ never sleeps.
 
 Target case: about **48 × 72 × 24 mm**, 3D printed. From front to back:
 
-1. Front shell with the screen window and three button caps below it.
+1. Front shell with the screen window and four button caps below it (LEFT, MODE, HOME, RIGHT on a gentle arc).
 2. Screen + touch panel, 35 × 49 × 3.6 mm, glued or clipped into the front shell.
 3. Board, 44 × 68 mm, 4 layers, components facing the screen with a 3.5 mm gap
    (the tallest part under the screen, the USB-C socket, is 3.3 mm). Below the
-   screen: the three buttons. Two M2 holes in the bottom corners.
+   screen: the four buttons. Two M2 holes in the bottom corners.
 4. 3×AAA holder on the back of the board (38 × 53 mm footprint, about 13 mm tall).
 5. Back shell with a screwed battery door. Toy safety rules (EN 71 / ASTM F963)
    require screw-secured battery compartments for young children.
 
-The flex antenna sticks to the inside of the top case wall, beside the USB-C
-opening, clear of the batteries and the screen's metal frame. Its cable plugs
-into the module's U.FL socket.
+Keep the PCB antenna keepout (case top, above the module) clear of metal and
+filled plastic; the AAA holder sits on the bottom/back so it is not behind the
+radiating edge.
 
 ### Case files
 
@@ -131,12 +131,13 @@ coordinates; `case/stl/` holds the exported parts:
 | `totoro-front.stl` | Front face down | Screen window with a chamfer, button guides, two M2 bosses for the board, USB-C slot in the top wall |
 | `totoro-back.stl` | Back face down | Battery bay, speaker pocket and grille, the screw columns |
 | `totoro-door.stl` | Outside face down | Top hook plus one screw |
-| `totoro-caps.stl` | Flange down | Three button caps |
+| `totoro-caps.stl` | Flange down | Four button caps |
 
 Hardware: 2 × M2×18 self-tapping pan-head screws (back shell → board →
 front bosses), 1 × M2×5 for the door, a 1511 micro speaker (15 × 11 × 3.5 mm,
-8 Ω 1 W) glued into its pocket, and a stick-on 2.4 GHz flex antenna with a U.FL
-lead. Order the board at **1.0 mm** thickness; the case assumes it.
+8 Ω 1 W) glued into its pocket. Order the board at **1.0 mm** thickness; the case
+assumes it. The outer shell uses a larger corner radius and minkowski-rounded
+vertical edges for a less boxy Tamagotchi-style feel.
 
 Regenerate the STLs with
 `openscad -D 'part="front"' -o case/stl/totoro-front.stl case/totoro_case.scad`
@@ -156,7 +157,7 @@ Regenerate the STLs with
 - [ ] Print the case and check the screen window position and the holder
       height (`VIEW_TOP`, `VIEW` and `HOLDER_H` in the model) against the real
       parts.
-- [ ] Check Wi-Fi / BLE range with the flex antenna on the top wall.
+- [ ] Check Wi-Fi / BLE range with the module's PCB antenna toward the case top.
 
 ## Firmware changes this board needs
 

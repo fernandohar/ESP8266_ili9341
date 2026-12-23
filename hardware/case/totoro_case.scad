@@ -1,5 +1,5 @@
 // Digital Pet Totoro, Rev A case: front shell, back shell, battery door and
-// three button caps, printed in PETG or PLA with a 0.4 mm nozzle.
+// four button caps, printed in PETG or PLA with a 0.4 mm nozzle.
 //
 //   openscad -D 'part="front"' -o front.stl totoro_case.scad
 //   parts: front, back, door, caps, assembly (preview only)
@@ -14,7 +14,9 @@ $fn = 48;
 // --- Board (hardware/tools/gen_pcb.py) --------------------------------------
 BOARD_W = 44;  BOARD_H = 68;  BOARD_T = 1.0;  BOARD_R = 3;
 BOARD_HOLES = [[3, 65], [41, 65]];          // M2, bottom corners
-BUTTONS = [[8.4, 58], [22, 58], [35.6, 58]]; // PTS645, 6x6 mm
+// PTS645: LEFT | MODE | HOME | RIGHT — gentle arc along bottom edge
+// Gentle arc: outer buttons sit slightly lower (larger y) than the centre pair.
+BUTTONS = [[6.0, 58.6], [15.0, 57.8], [29.0, 57.8], [38.0, 58.6]];
 BUTTON_TOP = 4.3;                           // actuator top above the board
 USB = [22, 1.63];                           // x centre, z centre of the socket
 HOLDER = [2.875, 1.0, 41.125, 54.4];        // Keystone 2479 footprint on the back
@@ -38,11 +40,13 @@ FIT = 0.4;       // board to wall clearance
 LIP_H = 1.6;     // the inner half of the front wall continues down into the back shell
 TOL = 0.2;       // clearance between mating printed parts
 E = 0.01;        // overlap so touching solids fuse
+// Tamagotchi-style: rounder outer silhouette and soft vertical edges (not a sharp box).
+OUT_R = 9;
+SHELL_EDGE_R = 1.6;
 
 Z_FRONT = SCREEN_GAP + SCREEN_T + PLATE;     // outer front face
 Z_SPLIT = -BOARD_T;                          // shells meet at the board's back
 Z_BACK = -BOARD_T - HOLDER_H - PLATE;        // outer back face
-OUT_R = BOARD_R + FIT + WALL;
 OUT = [-FIT - WALL, -FIT - WALL, BOARD_W + FIT + WALL, BOARD_H + FIT + WALL];
 INNER = [-FIT, -FIT, BOARD_W + FIT, BOARD_H + FIT];
 
@@ -66,6 +70,17 @@ module lip2d(grow = 0) {
     }
 }
 
+module rounded_slab(shape2d, z0, height, edge_r = SHELL_EDGE_R) {
+    if (edge_r > 0 && height > 2 * edge_r)
+        translate([0, 0, z0 + edge_r])
+            minkowski() {
+                linear_extrude(height - 2 * edge_r) shape2d();
+                sphere(r = edge_r, $fn = 20);
+            }
+    else
+        translate([0, 0, z0]) linear_extrude(height) shape2d();
+}
+
 module at(p, z = 0) { translate([p[0], fy(p[1]), z]) children(); }
 
 // --- Front shell --------------------------------------------------------------
@@ -73,9 +88,9 @@ module front_shell() {
     plate_in = Z_FRONT - PLATE;
     difference() {
         union() {
-            // Walls and front plate.
+            // Walls and front plate (rounded outer skin).
             difference() {
-                translate([0, 0, Z_SPLIT]) linear_extrude(Z_FRONT - Z_SPLIT) outer2d();
+                rounded_slab(outer2d(), Z_SPLIT, Z_FRONT - Z_SPLIT);
                 translate([0, 0, Z_SPLIT - 1]) linear_extrude(plate_in - Z_SPLIT + 1) inner2d();
             }
             // Lip that keys into the back shell.
@@ -130,7 +145,7 @@ module back_shell() {
     difference() {
         union() {
             difference() {
-                translate([0, 0, Z_BACK]) linear_extrude(Z_SPLIT - Z_BACK) outer2d();
+                rounded_slab(outer2d(), Z_BACK, Z_SPLIT - Z_BACK);
                 translate([0, 0, plate_in]) linear_extrude(Z_SPLIT - plate_in + 1) inner2d();
             }
             // Screw columns through the board holes into the front bosses.
@@ -200,7 +215,7 @@ module button_cap() {
     cylinder(d = stem, h = flange_h + PLATE + 0.8);
 }
 
-module caps_print() { for (i = [0:2]) translate([i * 12, 0, 0]) button_cap(); }
+module caps_print() { for (i = [0:3]) translate([i * 12, 0, 0]) button_cap(); }
 
 // --- Assembly preview --------------------------------------------------------------
 module board_dummy() {

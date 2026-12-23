@@ -1,6 +1,5 @@
 (kicad_symbol_lib (version 20231120) (generator "gen_schematic")
   (symbol "LSM6DSL"
-    (exclude_from_sim no)
     (in_bom yes)
     (on_board yes)
     (property "Reference" "U"
@@ -21,31 +20,31 @@
         (font
           (size 1.27 1.27))
         (justify left)
-        (hide yes)))
+        hide))
     (property "Datasheet" "https://www.st.com/resource/en/datasheet/lsm6dsl.pdf"
       (at 2.54 -16.51 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
-    (property "Description" "I2C/SPI, iNEMO inertial module: always-on 3D accelerometer and 3D gyroscope, 1.71V to 3.6V VCC"
-      (at 0 0 0)
-      (effects
-        (font
-          (size 1.27 1.27))
-        (hide yes)))
+        hide))
     (property "ki_keywords" "Accelerometer Gyroscope MEMS"
       (at 0 0 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
+        hide))
+    (property "ki_description" "I2C/SPI, iNEMO inertial module: always-on 3D accelerometer and 3D gyroscope, 1.71V to 3.6V VCC"
+      (at 0 0 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        hide))
     (property "ki_fp_filters" "LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*"
       (at 0 0 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
+        hide))
     (symbol "LSM6DSL_0_1"
       (rectangle
         (start -12.7 12.7)
@@ -214,7 +213,6 @@
             (font
               (size 1.27 1.27)))))))
   (symbol "MAX98357A"
-    (exclude_from_sim no)
     (in_bom yes)
     (on_board yes)
     (property "Reference" "U"
@@ -232,31 +230,31 @@
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
+        hide))
     (property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf"
       (at 0 -2.54 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
-    (property "Description" "Mono DAC with amplifier, I2S, PCM, TDM, 32-bit, 96khz, 3.2W, TQFP-16"
-      (at 0 0 0)
-      (effects
-        (font
-          (size 1.27 1.27))
-        (hide yes)))
+        hide))
     (property "ki_keywords" "pcm tdm i2s left-justified amplifier audio dac"
       (at 0 0 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
+        hide))
+    (property "ki_description" "Mono DAC with amplifier, I2S, PCM, TDM, 32-bit, 96khz, 3.2W, TQFP-16"
+      (at 0 0 0)
+      (effects
+        (font
+          (size 1.27 1.27))
+        hide))
     (property "ki_fp_filters" "TQFN*3x3mm*P0.5mm*EP1.23x1.23mm*"
       (at 0 0 0)
       (effects
         (font
           (size 1.27 1.27))
-        (hide yes)))
+        hide))
     (symbol "MAX98357A_1_1"
       (rectangle
         (start -10.16 10.16)

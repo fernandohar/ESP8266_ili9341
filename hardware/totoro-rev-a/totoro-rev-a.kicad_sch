@@ -8,7 +8,6 @@
       (pin_names
         (offset 0)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "BT"
@@ -28,25 +27,25 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 1.524 90)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Multiple-cell battery"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "batt voltage-source cell"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Multiple-cell battery"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (symbol "Battery_0_1"
         (rectangle
           (start -2.286 -1.27)
@@ -162,7 +161,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "D"
@@ -180,31 +178,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Schottky diode"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "diode Schottky"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Schottky diode"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "TO-???* *_Diode_* *SingleDiode* D_*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "D_Schottky_0_1"
         (polyline
           (pts
@@ -263,7 +261,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "Regulator_Switching:TPS63001"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -282,31 +279,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "http://www.ti.com/lit/ds/symlink/tps63000.pdf"
         (at -7.62 13.97 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Buck-Boost Converter, 1.8-5.5V Input Voltage, 1.7A Switch Current, 3.3V Output Voltage, VSON-10"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "Buck-Boost fixed 3.3V converter"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Buck-Boost Converter, 1.8-5.5V Input Voltage, 1.7A Switch Current, 3.3V Output Voltage, VSON-10"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Texas*DRC0010J*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "TPS63001_0_1"
         (rectangle
           (start -7.62 12.7)
@@ -444,7 +441,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "L"
@@ -462,31 +458,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Inductor"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "inductor choke coil reactor magnetic"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Inductor"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Choke_* *Coil* Inductor_* L_*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "L_0_1"
         (arc
           (start 0 -2.54)
@@ -551,7 +547,6 @@
       (pin_numbers hide)
       (pin_names
         (offset 0))
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "R"
@@ -569,31 +564,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Resistor"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "R res resistor"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Resistor"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "R_*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "R_0_1"
         (rectangle
           (start -1.016 -2.54)
@@ -630,7 +625,6 @@
       (pin_numbers hide)
       (pin_names
         (offset 0.254))
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "C"
@@ -650,31 +644,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Unpolarized capacitor"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "cap capacitor"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Unpolarized capacitor"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "C_*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "C_0_1"
         (polyline
           (pts
@@ -722,7 +716,6 @@
       (pin_names
         (offset 0.762)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "TP"
@@ -740,31 +733,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 5.08 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "test point"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "test point tp"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "test point"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Pin* Test*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "TestPoint_0_1"
         (circle
           (center 0 3.302)
@@ -789,7 +782,6 @@
     (symbol "Connector:USB_C_Receptacle_USB2.0_16P"
       (pin_names
         (offset 1.016))
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "J"
@@ -807,31 +799,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "https://www.usb.org/sites/default/files/documents/usb_type-c.zip"
         (at 3.81 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "USB 2.0-only 16P Type-C Receptacle connector"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "usb universal serial bus type-C USB2.0"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "USB 2.0-only 16P Type-C Receptacle connector"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "USB*C*Receptacle*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "USB_C_Receptacle_USB2.0_16P_0_0"
         (rectangle
           (start -0.254 -17.78)
@@ -1262,7 +1254,6 @@
                 (size 1.27 1.27)))))))
     (symbol "Power_Protection:USBLC6-2SC6"
       (pin_names hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -1282,34 +1273,34 @@
         (effects
           (font
             (size 1.27 1.27)
-            (italic yes))
+            italic)
           (justify left)
-          (hide yes)))
+          hide))
       (property "Datasheet" "https://www.st.com/resource/en/datasheet/usblc6-2.pdf"
         (at 1.27 -8.255 0)
         (effects
           (font
             (size 1.27 1.27))
           (justify left)
-          (hide yes)))
-      (property "Description" "Very low capacitance ESD protection diode, 2 data-line, SOT-23-6"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "usb ethernet video"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Very low capacitance ESD protection diode, 2 data-line, SOT-23-6"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "SOT?23*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "USBLC6-2SC6_0_0"
         (circle
           (center -1.524 0)
@@ -1592,7 +1583,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "RF_Module:ESP32-S3-WROOM-1"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -1610,31 +1600,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "RF Module, ESP32-S3 SoC, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 3.3V, onboard antenna, SMD"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "RF Radio BT ESP ESP32-S3 Espressif onboard PCB antenna"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "RF Module, ESP32-S3 SoC, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 3.3V, onboard antenna, SMD"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "ESP32?S3?WROOM?1*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "ESP32-S3-WROOM-1_0_0"
         (rectangle
           (start -12.7 25.4)
@@ -1709,27 +1699,25 @@
         (pin bidirectional line
           (at 15.24 12.7 180)
           (length 2.54)
-          (name "USB_D-"
+          (name "IO19"
             (effects
               (font
                 (size 1.27 1.27))))
           (number "13"
             (effects
               (font
-                (size 1.27 1.27))))
-          (alternate "IO19" bidirectional line))
+                (size 1.27 1.27)))))
         (pin bidirectional line
           (at 15.24 10.16 180)
           (length 2.54)
-          (name "USB_D+"
+          (name "IO20"
             (effects
               (font
                 (size 1.27 1.27))))
           (number "14"
             (effects
               (font
-                (size 1.27 1.27))))
-          (alternate "IO20" bidirectional line))
+                (size 1.27 1.27)))))
         (pin bidirectional line
           (at -15.24 10.16 0)
           (length 2.54)
@@ -2122,7 +2110,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "SW"
@@ -2141,25 +2128,25 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 5.08 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Push button switch, generic, two pins"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "switch normally-open pushbutton push-button"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Push button switch, generic, two pins"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (symbol "SW_Push_0_1"
         (circle
           (center -2.032 0)
@@ -2218,7 +2205,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "Power_Management:TPS22917DBV"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -2236,31 +2222,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "http://www.ti.com/lit/ds/symlink/tps22917.pdf"
         (at 1.27 -17.78 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "1V to 5.5V, 2A, 80mΩ Ultra-Low Leakage Load Switch, SOT23-6"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "high-side power distribution switch"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "1V to 5.5V, 2A, 80mΩ Ultra-Low Leakage Load Switch, SOT23-6"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "SOT?23*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "TPS22917DBV_0_1"
         (rectangle
           (start -7.62 5.08)
@@ -2341,7 +2327,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "J"
@@ -2360,31 +2345,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Generic connectable mounting pin connector, single row, 01x14, script generated (kicad-library-utils/schlib/autogen/connector/)"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "connector"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Generic connectable mounting pin connector, single row, 01x14, script generated (kicad-library-utils/schlib/autogen/connector/)"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Connector*:*_1x??-1MP*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "Conn_01x14_MountingPin_1_1"
         (rectangle
           (start -1.27 -17.653)
@@ -2689,7 +2674,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "J"
@@ -2708,31 +2692,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Generic connectable mounting pin connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "connector"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Generic connectable mounting pin connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Connector*:*_1x??-1MP*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "Conn_01x06_MountingPin_1_1"
         (rectangle
           (start -1.27 -7.493)
@@ -2883,7 +2867,6 @@
                 (size 1.27 1.27)))))))
     (symbol "Transistor_FET:AO3400A"
       (pin_names hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "Q"
@@ -2903,34 +2886,34 @@
         (effects
           (font
             (size 1.27 1.27)
-            (italic yes))
+            italic)
           (justify left)
-          (hide yes)))
+          hide))
       (property "Datasheet" "http://www.aosmd.com/pdfs/datasheet/AO3400A.pdf"
         (at 5.08 -3.81 0)
         (effects
           (font
             (size 1.27 1.27))
           (justify left)
-          (hide yes)))
-      (property "Description" "30V Vds, 5.7A Id, N-Channel MOSFET, SOT-23"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "N-Channel MOSFET"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "30V Vds, 5.7A Id, N-Channel MOSFET, SOT-23"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "SOT?23*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "AO3400A_0_1"
         (polyline
           (pts
@@ -3099,7 +3082,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "Timer_RTC:DS3231MZ"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -3119,31 +3101,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "http://datasheets.maximintegrated.com/en/ds/DS3231M.pdf"
         (at 0 -15.24 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "±5ppm, I2C Real-Time Clock SOIC-8"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "RTC TCXO Realtime Time Clock MEMS I2C"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "±5ppm, I2C Real-Time Clock SOIC-8"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "SOIC*3.9x4.9mm*P1.27mm*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "DS3231MZ_0_1"
         (rectangle
           (start -10.16 7.62)
@@ -3243,7 +3225,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "totoro:LSM6DSL"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -3264,31 +3245,31 @@
           (font
             (size 1.27 1.27))
           (justify left)
-          (hide yes)))
+          hide))
       (property "Datasheet" "https://www.st.com/resource/en/datasheet/lsm6dsl.pdf"
         (at 2.54 -16.51 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "I2C/SPI, iNEMO inertial module: always-on 3D accelerometer and 3D gyroscope, 1.71V to 3.6V VCC"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "Accelerometer Gyroscope MEMS"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "I2C/SPI, iNEMO inertial module: always-on 3D accelerometer and 3D gyroscope, 1.71V to 3.6V VCC"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "LSM6DSL_0_1"
         (rectangle
           (start -12.7 12.7)
@@ -3457,7 +3438,6 @@
               (font
                 (size 1.27 1.27)))))))
     (symbol "totoro:MAX98357A"
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "U"
@@ -3475,31 +3455,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf"
         (at 0 -2.54 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Mono DAC with amplifier, I2S, PCM, TDM, 32-bit, 96khz, 3.2W, TQFP-16"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "pcm tdm i2s left-justified amplifier audio dac"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Mono DAC with amplifier, I2S, PCM, TDM, 32-bit, 96khz, 3.2W, TQFP-16"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "TQFN*3x3mm*P0.5mm*EP1.23x1.23mm*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "MAX98357A_1_1"
         (rectangle
           (start -10.16 10.16)
@@ -3707,7 +3687,6 @@
       (pin_names
         (offset 1.016)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "J"
@@ -3726,31 +3705,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Generic connectable mounting pin connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "connector"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Generic connectable mounting pin connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "Connector*:*_1x??-1MP*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "Conn_01x02_MountingPin_1_1"
         (rectangle
           (start -1.27 -2.413)
@@ -3826,8 +3805,7 @@
     (symbol "Mechanical:MountingHole"
       (pin_names
         (offset 1.016))
-      (exclude_from_sim yes)
-      (in_bom no)
+      (in_bom yes)
       (on_board yes)
       (property "Reference" "H"
         (at 0 5.08 0)
@@ -3844,31 +3822,31 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Mounting Hole without connection"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "mounting hole"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Mounting Hole without connection"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (property "ki_fp_filters" "MountingHole*"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (symbol "MountingHole_0_1"
         (circle
           (center 0 0)
@@ -3884,7 +3862,6 @@
       (pin_names
         (offset 0)
         hide)
-      (exclude_from_sim no)
       (in_bom yes)
       (on_board yes)
       (property "Reference" "#FLG"
@@ -3892,7 +3869,7 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Value" "PWR_FLAG"
         (at 0 3.81 0)
         (effects
@@ -3903,30 +3880,30 @@
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "Datasheet" "~"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
-      (property "Description" "Special symbol for telling ERC where power comes from"
-        (at 0 0 0)
-        (effects
-          (font
-            (size 1.27 1.27))
-          (hide yes)))
+          hide))
       (property "ki_keywords" "flag power"
         (at 0 0 0)
         (effects
           (font
             (size 1.27 1.27))
-          (hide yes)))
+          hide))
+      (property "ki_description" "Special symbol for telling ERC where power comes from"
+        (at 0 0 0)
+        (effects
+          (font
+            (size 1.27 1.27))
+          hide))
       (symbol "PWR_FLAG_0_0"
         (pin power_out line
           (at 0 0 90)
           (length 0)
-          (name "~"
+          (name "pwr"
             (effects
               (font
                 (size 1.27 1.27))))
@@ -4094,7 +4071,7 @@
   (wire (pts (xy 144.78 107.95) (xy 144.78 110.49)) (stroke (width 0) (type default)) (uuid "6ffc159b-e94b-508d-8489-ecdb11dcc6ef"))
   (global_label "GND" (shape passive) (at 144.78 110.49 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "836ae440-c95c-56b1-a2ee-7ef217a4eed4"))
   (text "ESP32-S3-WROOM-1-N16R8" (exclude_from_sim no) (at 20.32 152.4 0) (effects (font (size 3 3) bold) (justify left bottom)) (uuid "77107723-72cf-5bee-aa8c-a0fa6a4d5d7c"))
-  (symbol (lib_id "RF_Module:ESP32-S3-WROOM-1") (at 53.34 200.66 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "93a7808a-ca37-5080-af32-1cf7a116ab50") (property "Reference" "U1" (at 53.34 197.66 0) (effects (font (size 1.27 1.27)))) (property "Value" "ESP32-S3-WROOM-1U-N16R8" (at 53.34 203.66 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "RF_Module:ESP32-S3-WROOM-1U" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "ESP32-S3-WROOM-1U-N16R8" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C3013946" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "a356f190-f40c-578d-9094-b93a1ae99521")) (pin "10" (uuid "478cc6bd-1e53-5b22-8914-65a9535b1ba8")) (pin "11" (uuid "4f49e22b-535d-592a-b91b-4109b2fb2d83")) (pin "12" (uuid "f49d618c-35e3-535b-9b5e-e4669a45308c")) (pin "13" (uuid "ba85f3db-d1df-5237-a6f8-8af714773da7")) (pin "14" (uuid "8b256b68-7145-57e0-8721-27f1f03e17ac")) (pin "15" (uuid "8891d1a0-7bdf-5680-ad49-d2137e1a7c16")) (pin "16" (uuid "a87da05f-3b59-592b-b027-633b900173c4")) (pin "17" (uuid "2903ca60-1d19-5928-803a-d45c159cef99")) (pin "18" (uuid "1aa7d74a-d26a-5059-95dc-6d3071eae187")) (pin "19" (uuid "74929967-64a4-5fa4-bb39-bb3ee8acb01b")) (pin "2" (uuid "7cc36da0-0cea-530f-80ad-3c5aea695a5f")) (pin "20" (uuid "3a95d486-5eea-5509-ae58-1f9d01399f40")) (pin "21" (uuid "e1d57ca4-7d4b-53ca-9cfa-5de752b1e9b5")) (pin "22" (uuid "c5873661-cb9f-5589-bc8e-9cfefbfdbb5b")) (pin "23" (uuid "e5302c24-66c4-5f89-befb-33900288c854")) (pin "24" (uuid "660580e3-73be-5c62-b910-1760909353cd")) (pin "25" (uuid "a313efa3-eeeb-5c04-a445-450e45e3dd71")) (pin "26" (uuid "5740d7ad-63e6-51dd-84e6-a2a9c6916bb5")) (pin "27" (uuid "ff8f19a0-7a35-58a2-9a2f-ad0b7b3085ea")) (pin "28" (uuid "507b68b4-39e7-56c4-a2a9-fb2e3df919b6")) (pin "29" (uuid "c801b732-30ce-57ea-9e9b-7082be27cc49")) (pin "3" (uuid "f87c2c4b-23fb-58ff-afc2-bc78d2730e29")) (pin "30" (uuid "a72d4a55-5a50-509e-8618-c60f93a541aa")) (pin "31" (uuid "b3d507b0-3e7a-52fa-a90e-37efb2c74faf")) (pin "32" (uuid "754431e9-e8bf-5e9b-be55-4af10678c870")) (pin "33" (uuid "fc0bbd4a-8814-513e-b89a-eee19ed060c1")) (pin "34" (uuid "e1632945-f477-535a-b782-06cad1341bcf")) (pin "35" (uuid "814e33bd-ea27-591f-8c2d-fff6879a2106")) (pin "36" (uuid "8c71ccad-b92c-53a9-9d1e-e8efaea96bd6")) (pin "37" (uuid "c5ccb7c2-b074-5ddd-8088-98dc56dad58c")) (pin "38" (uuid "34d52fec-ecbc-5d16-b1f4-3e4737bacb22")) (pin "39" (uuid "a1a54299-2d70-59f5-a996-fd608db12a99")) (pin "4" (uuid "bcf79c70-a387-5c8f-b239-dfb0005ea22a")) (pin "40" (uuid "72ed91b4-db0c-5d07-b3d3-458640394c0b")) (pin "41" (uuid "356ad315-e126-58b6-98dd-dd0b863086a9")) (pin "5" (uuid "53fae378-2e4b-5e79-9b96-6cde14f5a80c")) (pin "6" (uuid "c0be4947-775e-5db5-9a7e-7a55da5bd795")) (pin "7" (uuid "2ebc1462-4b02-5ca6-8ced-4fa39675b2bc")) (pin "8" (uuid "34e6cbab-5696-5fd5-af33-0b491119065e")) (pin "9" (uuid "5880254e-d488-5165-82ab-8f4a694d8bfd")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "U1") (unit 1)))))
+  (symbol (lib_id "RF_Module:ESP32-S3-WROOM-1") (at 53.34 200.66 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "93a7808a-ca37-5080-af32-1cf7a116ab50") (property "Reference" "U1" (at 53.34 197.66 0) (effects (font (size 1.27 1.27)))) (property "Value" "ESP32-S3-WROOM-1-N16R8" (at 53.34 203.66 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "RF_Module:ESP32-S3-WROOM-1" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "ESP32-S3-WROOM-1-N16R8" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C2913202" (at 53.34 200.66 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "a356f190-f40c-578d-9094-b93a1ae99521")) (pin "10" (uuid "478cc6bd-1e53-5b22-8914-65a9535b1ba8")) (pin "11" (uuid "4f49e22b-535d-592a-b91b-4109b2fb2d83")) (pin "12" (uuid "f49d618c-35e3-535b-9b5e-e4669a45308c")) (pin "13" (uuid "ba85f3db-d1df-5237-a6f8-8af714773da7")) (pin "14" (uuid "8b256b68-7145-57e0-8721-27f1f03e17ac")) (pin "15" (uuid "8891d1a0-7bdf-5680-ad49-d2137e1a7c16")) (pin "16" (uuid "a87da05f-3b59-592b-b027-633b900173c4")) (pin "17" (uuid "2903ca60-1d19-5928-803a-d45c159cef99")) (pin "18" (uuid "1aa7d74a-d26a-5059-95dc-6d3071eae187")) (pin "19" (uuid "74929967-64a4-5fa4-bb39-bb3ee8acb01b")) (pin "2" (uuid "7cc36da0-0cea-530f-80ad-3c5aea695a5f")) (pin "20" (uuid "3a95d486-5eea-5509-ae58-1f9d01399f40")) (pin "21" (uuid "e1d57ca4-7d4b-53ca-9cfa-5de752b1e9b5")) (pin "22" (uuid "c5873661-cb9f-5589-bc8e-9cfefbfdbb5b")) (pin "23" (uuid "e5302c24-66c4-5f89-befb-33900288c854")) (pin "24" (uuid "660580e3-73be-5c62-b910-1760909353cd")) (pin "25" (uuid "a313efa3-eeeb-5c04-a445-450e45e3dd71")) (pin "26" (uuid "5740d7ad-63e6-51dd-84e6-a2a9c6916bb5")) (pin "27" (uuid "ff8f19a0-7a35-58a2-9a2f-ad0b7b3085ea")) (pin "28" (uuid "507b68b4-39e7-56c4-a2a9-fb2e3df919b6")) (pin "29" (uuid "c801b732-30ce-57ea-9e9b-7082be27cc49")) (pin "3" (uuid "f87c2c4b-23fb-58ff-afc2-bc78d2730e29")) (pin "30" (uuid "a72d4a55-5a50-509e-8618-c60f93a541aa")) (pin "31" (uuid "b3d507b0-3e7a-52fa-a90e-37efb2c74faf")) (pin "32" (uuid "754431e9-e8bf-5e9b-be55-4af10678c870")) (pin "33" (uuid "fc0bbd4a-8814-513e-b89a-eee19ed060c1")) (pin "34" (uuid "e1632945-f477-535a-b782-06cad1341bcf")) (pin "35" (uuid "814e33bd-ea27-591f-8c2d-fff6879a2106")) (pin "36" (uuid "8c71ccad-b92c-53a9-9d1e-e8efaea96bd6")) (pin "37" (uuid "c5ccb7c2-b074-5ddd-8088-98dc56dad58c")) (pin "38" (uuid "34d52fec-ecbc-5d16-b1f4-3e4737bacb22")) (pin "39" (uuid "a1a54299-2d70-59f5-a996-fd608db12a99")) (pin "4" (uuid "bcf79c70-a387-5c8f-b239-dfb0005ea22a")) (pin "40" (uuid "72ed91b4-db0c-5d07-b3d3-458640394c0b")) (pin "41" (uuid "356ad315-e126-58b6-98dd-dd0b863086a9")) (pin "5" (uuid "53fae378-2e4b-5e79-9b96-6cde14f5a80c")) (pin "6" (uuid "c0be4947-775e-5db5-9a7e-7a55da5bd795")) (pin "7" (uuid "2ebc1462-4b02-5ca6-8ced-4fa39675b2bc")) (pin "8" (uuid "34e6cbab-5696-5fd5-af33-0b491119065e")) (pin "9" (uuid "5880254e-d488-5165-82ab-8f4a694d8bfd")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "U1") (unit 1)))))
   (wire (pts (xy 53.34 228.6) (xy 53.34 231.14)) (stroke (width 0) (type default)) (uuid "f918d88c-e4c9-505d-89df-d23b86d3faf1"))
   (global_label "GND" (shape passive) (at 53.34 231.14 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "ed7ed989-b1a2-5dc7-ad22-0a06af74b9ac"))
   (wire (pts (xy 68.58 182.88) (xy 71.12 182.88)) (stroke (width 0) (type default)) (uuid "3c160d7e-f29d-5ba5-80ce-6fdf5781af4b"))
@@ -4107,7 +4084,8 @@
   (global_label "USB_DM" (shape passive) (at 71.12 187.96 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "84897bf6-63d4-5a3f-b53b-fab1361effb4"))
   (wire (pts (xy 68.58 190.5) (xy 71.12 190.5)) (stroke (width 0) (type default)) (uuid "27817f61-972a-521e-b0d8-1273897a85cb"))
   (global_label "USB_DP" (shape passive) (at 71.12 190.5 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "63ac7367-bcab-5d3d-9b45-d473965aa817"))
-  (no_connect (at 38.1 190.5) (uuid "1d614b09-ec70-5d4a-a1ee-c1a427b710f1"))
+  (wire (pts (xy 38.1 190.5) (xy 35.56 190.5)) (stroke (width 0) (type default)) (uuid "9f57eee8-450b-54e3-92ea-53faebbadf89"))
+  (global_label "RTC_INT" (shape passive) (at 35.56 190.5 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "d18b4bde-6495-5add-9d93-b656f48856be"))
   (no_connect (at 68.58 218.44) (uuid "d0a6424a-c6f0-511d-b6f5-fbe6a5d58d71"))
   (wire (pts (xy 38.1 205.74) (xy 35.56 205.74)) (stroke (width 0) (type default)) (uuid "78e54295-f324-53ae-8322-3577743a9ee1"))
   (global_label "TFT_DC" (shape passive) (at 35.56 205.74 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "a97ce26f-65b5-5adf-b5fb-8409e85ec9f8"))
@@ -4160,11 +4138,11 @@
   (wire (pts (xy 38.1 195.58) (xy 35.56 195.58)) (stroke (width 0) (type default)) (uuid "8ee13ac0-ee9c-5109-8350-cab2a4160e6f"))
   (global_label "BTN_LEFT" (shape passive) (at 35.56 195.58 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b93017f7-998b-5d78-a7a2-344561af8e7c"))
   (wire (pts (xy 38.1 198.12) (xy 35.56 198.12)) (stroke (width 0) (type default)) (uuid "ee577561-d259-57f7-9699-8178f3e9f787"))
-  (global_label "BTN_HOME" (shape passive) (at 35.56 198.12 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "ed142bb8-09b7-53ce-8b81-dbe44b7657f7"))
+  (global_label "BTN_MODE" (shape passive) (at 35.56 198.12 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "ed142bb8-09b7-53ce-8b81-dbe44b7657f7"))
   (wire (pts (xy 38.1 200.66) (xy 35.56 200.66)) (stroke (width 0) (type default)) (uuid "627a6916-0abe-5699-a5ab-ae70653073db"))
   (global_label "BTN_RIGHT" (shape passive) (at 35.56 200.66 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "e05af873-be8f-5478-bf85-f578d2f6538d"))
   (wire (pts (xy 38.1 220.98) (xy 35.56 220.98)) (stroke (width 0) (type default)) (uuid "ed799c51-b724-5aad-9584-562487735fb4"))
-  (global_label "RTC_INT" (shape passive) (at 35.56 220.98 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b3c9e04f-f530-5b92-8f19-5591b277a263"))
+  (global_label "BTN_HOME" (shape passive) (at 35.56 220.98 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b3c9e04f-f530-5b92-8f19-5591b277a263"))
   (wire (pts (xy 38.1 223.52) (xy 35.56 223.52)) (stroke (width 0) (type default)) (uuid "88e1e649-9dae-5c40-bf15-b0652b6eac09"))
   (global_label "IMU_INT1" (shape passive) (at 35.56 223.52 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "c40a666b-e5e0-50f0-abc5-b11aaac4fb83"))
   (symbol (lib_id "Device:C") (at 96.52 175.26 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "74dc0c71-a8b3-5d29-956f-b86a06748bf7") (property "Reference" "C7" (at 96.52 172.26 0) (effects (font (size 1.27 1.27)))) (property "Value" "22uF" (at 96.52 178.26 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Capacitor_SMD:C_0603_1608Metric" (at 96.52 175.26 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 96.52 175.26 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 96.52 175.26 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C59461" (at 96.52 175.26 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "8eb4dbab-b8b3-5688-9d20-82d2ed078b03")) (pin "2" (uuid "44d81077-7616-5a2c-9371-e26ca5edf8f3")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "C7") (unit 1)))))
@@ -4217,9 +4195,9 @@
   (global_label "BTN_LEFT" (shape passive) (at 33.02 261.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "10879ea7-a23a-5723-9085-23b7ee8b5edd"))
   (wire (pts (xy 45.72 261.62) (xy 48.26 261.62)) (stroke (width 0) (type default)) (uuid "0b90be68-f1a0-5c45-aa10-68f0bf8f31f7"))
   (global_label "GND" (shape passive) (at 48.26 261.62 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "62228f9a-fdad-57c5-836b-43db0d173f9f"))
-  (symbol (lib_id "Switch:SW_Push") (at 83.82 261.62 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "cfbb55c1-5b16-5ed6-9723-dd18f5274489") (property "Reference" "SW4" (at 83.82 258.62 0) (effects (font (size 1.27 1.27)))) (property "Value" "HOME" (at 83.82 264.62 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Button_Switch_SMD:SW_SPST_PTS645" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "PTS645SM43SMTR92LFS" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C221880" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "bdc24a31-aeef-58e6-884d-c01c1d3d1053")) (pin "2" (uuid "071a5965-57bd-56e1-b0d5-faa394ca0578")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "SW4") (unit 1)))))
+  (symbol (lib_id "Switch:SW_Push") (at 83.82 261.62 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "cfbb55c1-5b16-5ed6-9723-dd18f5274489") (property "Reference" "SW4" (at 83.82 258.62 0) (effects (font (size 1.27 1.27)))) (property "Value" "MODE" (at 83.82 264.62 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Button_Switch_SMD:SW_SPST_PTS645" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "PTS645SM43SMTR92LFS" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C221880" (at 83.82 261.62 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "bdc24a31-aeef-58e6-884d-c01c1d3d1053")) (pin "2" (uuid "071a5965-57bd-56e1-b0d5-faa394ca0578")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "SW4") (unit 1)))))
   (wire (pts (xy 78.74 261.62) (xy 76.2 261.62)) (stroke (width 0) (type default)) (uuid "4f4b39a3-bfea-5665-85b9-42408d889ed8"))
-  (global_label "BTN_HOME" (shape passive) (at 76.2 261.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "8ae28238-7c7d-5efa-897b-087d74619218"))
+  (global_label "BTN_MODE" (shape passive) (at 76.2 261.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "8ae28238-7c7d-5efa-897b-087d74619218"))
   (wire (pts (xy 88.9 261.62) (xy 91.44 261.62)) (stroke (width 0) (type default)) (uuid "112dd5d7-299e-579d-856a-002a82ae73f0"))
   (global_label "GND" (shape passive) (at 91.44 261.62 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "f6db47b5-04cb-5f57-be9f-5efd974e57e8"))
   (symbol (lib_id "Switch:SW_Push") (at 127 261.62 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "451f4a7c-cf8f-569e-bda6-4f9e1e212b9d") (property "Reference" "SW5" (at 127 258.62 0) (effects (font (size 1.27 1.27)))) (property "Value" "RIGHT" (at 127 264.62 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Button_Switch_SMD:SW_SPST_PTS645" (at 127 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 127 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "PTS645SM43SMTR92LFS" (at 127 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C221880" (at 127 261.62 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "fafd667c-5fa0-5511-beac-054856e5d0a7")) (pin "2" (uuid "5d9c4063-3262-5161-bfad-59c206b6782d")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "SW5") (unit 1)))))
@@ -4227,21 +4205,31 @@
   (global_label "BTN_RIGHT" (shape passive) (at 119.38 261.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "b48201c1-daa9-52f0-9d21-5d999c3ebe9b"))
   (wire (pts (xy 132.08 261.62) (xy 134.62 261.62)) (stroke (width 0) (type default)) (uuid "693f3607-6a54-5228-9fb8-421e0c92e480"))
   (global_label "GND" (shape passive) (at 134.62 261.62 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "ba000fad-78cf-5d92-b8c2-4ded5728ef54"))
-  (symbol (lib_id "Device:R") (at 152.4 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "42b08327-1b55-5bbe-a4bf-6ffaca9c1310") (property "Reference" "R8" (at 152.4 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 152.4 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 152.4 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 152.4 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 152.4 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 152.4 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "4ebd0ae9-86c6-5f79-acbb-a254834d7b76")) (pin "2" (uuid "dd94a7f0-df80-5175-8e60-ac823466fecf")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R8") (unit 1)))))
-  (wire (pts (xy 152.4 270.51) (xy 152.4 267.97)) (stroke (width 0) (type default)) (uuid "418d86bd-1f8a-5b19-928d-d433d3559fd1"))
-  (global_label "3V3" (shape passive) (at 152.4 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "068d7a57-6bcb-5438-ae7a-ce23186af06a"))
-  (wire (pts (xy 152.4 278.13) (xy 152.4 280.67)) (stroke (width 0) (type default)) (uuid "09ab6da5-31ec-50a2-beb0-0a2810cf558a"))
-  (global_label "BTN_LEFT" (shape passive) (at 152.4 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "51dad36d-4f20-5cb3-b74a-fa557fd83632"))
-  (symbol (lib_id "Device:R") (at 167.64 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "0082ff0b-9141-52a2-b692-16ce0dc8a1d6") (property "Reference" "R9" (at 167.64 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 167.64 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 167.64 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 167.64 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 167.64 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 167.64 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "d71c6f9d-1c84-5aaa-9ee8-923b37858418")) (pin "2" (uuid "01f0e727-a19e-5ec3-870e-a8f61c2757d3")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R9") (unit 1)))))
-  (wire (pts (xy 167.64 270.51) (xy 167.64 267.97)) (stroke (width 0) (type default)) (uuid "a1eeed25-88ea-5425-8570-25ff07ff2b0d"))
-  (global_label "3V3" (shape passive) (at 167.64 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "6ab297d7-caca-5fb6-b998-5ba3dd894c64"))
-  (wire (pts (xy 167.64 278.13) (xy 167.64 280.67)) (stroke (width 0) (type default)) (uuid "1a0a1225-f0cc-5f5e-86a6-dc30417f33fa"))
-  (global_label "BTN_HOME" (shape passive) (at 167.64 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "1b262f86-4f20-5346-93b8-b9be70d9263d"))
-  (symbol (lib_id "Device:R") (at 182.88 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "247c18da-3319-5663-9be8-26ad94b4ca7c") (property "Reference" "R10" (at 182.88 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 182.88 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 182.88 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 182.88 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 182.88 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 182.88 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "17a2b695-2545-57a1-9cd2-dddbad8297dd")) (pin "2" (uuid "5eed7d5d-81a6-5478-b149-107bdd07f4df")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R10") (unit 1)))))
-  (wire (pts (xy 182.88 270.51) (xy 182.88 267.97)) (stroke (width 0) (type default)) (uuid "13b51a1e-0104-5855-b8a5-042d379e6d17"))
-  (global_label "3V3" (shape passive) (at 182.88 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "76586f5f-fee7-55c4-8eb8-4f9fc3ad3d6a"))
-  (wire (pts (xy 182.88 278.13) (xy 182.88 280.67)) (stroke (width 0) (type default)) (uuid "63f8c133-a5f8-51a1-911c-6cdd9559c2e1"))
-  (global_label "BTN_RIGHT" (shape passive) (at 182.88 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "6f97553d-8ab4-51bb-96aa-d2a0d2f38cb3"))
+  (symbol (lib_id "Switch:SW_Push") (at 170.18 261.62 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "4c11f85c-9837-5af3-9a96-0841b3c0f1f6") (property "Reference" "SW6" (at 170.18 258.62 0) (effects (font (size 1.27 1.27)))) (property "Value" "HOME" (at 170.18 264.62 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Button_Switch_SMD:SW_SPST_PTS645" (at 170.18 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 170.18 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "PTS645SM43SMTR92LFS" (at 170.18 261.62 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C221880" (at 170.18 261.62 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "f3719473-96b4-5f06-ac74-f312fd68e44f")) (pin "2" (uuid "f023ac12-1682-5016-b4fb-621bd211cc0d")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "SW6") (unit 1)))))
+  (wire (pts (xy 165.1 261.62) (xy 162.56 261.62)) (stroke (width 0) (type default)) (uuid "a93dca32-efcf-5151-a169-17a9e18222a0"))
+  (global_label "BTN_HOME" (shape passive) (at 162.56 261.62 180) (effects (font (size 1.27 1.27)) (justify right)) (uuid "faaa589e-2861-55db-80d9-92bf5a342f16"))
+  (wire (pts (xy 175.26 261.62) (xy 177.8 261.62)) (stroke (width 0) (type default)) (uuid "69fd6e28-166e-5c5a-9435-761bd5a87ad2"))
+  (global_label "GND" (shape passive) (at 177.8 261.62 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "542125d4-c56a-5976-bd21-89b6e5d9a770"))
+  (symbol (lib_id "Device:R") (at 195.58 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "42b08327-1b55-5bbe-a4bf-6ffaca9c1310") (property "Reference" "R8" (at 195.58 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 195.58 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 195.58 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 195.58 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 195.58 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 195.58 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "4ebd0ae9-86c6-5f79-acbb-a254834d7b76")) (pin "2" (uuid "dd94a7f0-df80-5175-8e60-ac823466fecf")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R8") (unit 1)))))
+  (wire (pts (xy 195.58 270.51) (xy 195.58 267.97)) (stroke (width 0) (type default)) (uuid "418d86bd-1f8a-5b19-928d-d433d3559fd1"))
+  (global_label "3V3" (shape passive) (at 195.58 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "068d7a57-6bcb-5438-ae7a-ce23186af06a"))
+  (wire (pts (xy 195.58 278.13) (xy 195.58 280.67)) (stroke (width 0) (type default)) (uuid "09ab6da5-31ec-50a2-beb0-0a2810cf558a"))
+  (global_label "BTN_LEFT" (shape passive) (at 195.58 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "51dad36d-4f20-5cb3-b74a-fa557fd83632"))
+  (symbol (lib_id "Device:R") (at 210.82 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "0082ff0b-9141-52a2-b692-16ce0dc8a1d6") (property "Reference" "R9" (at 210.82 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 210.82 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 210.82 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 210.82 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 210.82 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 210.82 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "d71c6f9d-1c84-5aaa-9ee8-923b37858418")) (pin "2" (uuid "01f0e727-a19e-5ec3-870e-a8f61c2757d3")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R9") (unit 1)))))
+  (wire (pts (xy 210.82 270.51) (xy 210.82 267.97)) (stroke (width 0) (type default)) (uuid "a1eeed25-88ea-5425-8570-25ff07ff2b0d"))
+  (global_label "3V3" (shape passive) (at 210.82 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "6ab297d7-caca-5fb6-b998-5ba3dd894c64"))
+  (wire (pts (xy 210.82 278.13) (xy 210.82 280.67)) (stroke (width 0) (type default)) (uuid "1a0a1225-f0cc-5f5e-86a6-dc30417f33fa"))
+  (global_label "BTN_MODE" (shape passive) (at 210.82 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "1b262f86-4f20-5346-93b8-b9be70d9263d"))
+  (symbol (lib_id "Device:R") (at 226.06 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "247c18da-3319-5663-9be8-26ad94b4ca7c") (property "Reference" "R10" (at 226.06 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 226.06 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 226.06 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 226.06 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 226.06 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 226.06 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "17a2b695-2545-57a1-9cd2-dddbad8297dd")) (pin "2" (uuid "5eed7d5d-81a6-5478-b149-107bdd07f4df")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R10") (unit 1)))))
+  (wire (pts (xy 226.06 270.51) (xy 226.06 267.97)) (stroke (width 0) (type default)) (uuid "13b51a1e-0104-5855-b8a5-042d379e6d17"))
+  (global_label "3V3" (shape passive) (at 226.06 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "76586f5f-fee7-55c4-8eb8-4f9fc3ad3d6a"))
+  (wire (pts (xy 226.06 278.13) (xy 226.06 280.67)) (stroke (width 0) (type default)) (uuid "63f8c133-a5f8-51a1-911c-6cdd9559c2e1"))
+  (global_label "BTN_RIGHT" (shape passive) (at 226.06 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "6f97553d-8ab4-51bb-96aa-d2a0d2f38cb3"))
+  (symbol (lib_id "Device:R") (at 241.3 274.32 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "8d71ed81-677d-5653-8db9-97f4ff6c2ab8") (property "Reference" "R21" (at 241.3 271.32 0) (effects (font (size 1.27 1.27)))) (property "Value" "100k" (at 241.3 277.32 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Resistor_SMD:R_0402_1005Metric" (at 241.3 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "~" (at 241.3 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "" (at 241.3 274.32 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C25741" (at 241.3 274.32 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "1243d112-a8b7-5b77-a614-67169e545908")) (pin "2" (uuid "1236a23b-b1bd-5f0b-a179-da18f7039ff2")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "R21") (unit 1)))))
+  (wire (pts (xy 241.3 270.51) (xy 241.3 267.97)) (stroke (width 0) (type default)) (uuid "ee4b0d85-7a74-504c-992e-1bbe8fd9a78d"))
+  (global_label "3V3" (shape passive) (at 241.3 267.97 90) (effects (font (size 1.27 1.27)) (justify left)) (uuid "d9a06929-41f8-5a8c-a719-eea43648ac18"))
+  (wire (pts (xy 241.3 278.13) (xy 241.3 280.67)) (stroke (width 0) (type default)) (uuid "abcb8b1f-2bbb-5595-a08e-05cee4827f9d"))
+  (global_label "BTN_HOME" (shape passive) (at 241.3 280.67 270) (effects (font (size 1.27 1.27)) (justify right)) (uuid "091294a0-d542-51c9-bbd2-19e59585a66c"))
   (text "Display: ER-TFT020-3 LCD + ER-TPC020-3 touch, switched rail, backlight" (exclude_from_sim no) (at 20.32 307.34 0) (effects (font (size 3 3) bold) (justify left bottom)) (uuid "c18ad7d1-2089-5a0c-bd90-60e7c9e6ac03"))
   (symbol (lib_id "Power_Management:TPS22917DBV") (at 50.8 320.04 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "f346068e-85ec-5e2a-b6f3-b3cfb946e8a3") (property "Reference" "U4" (at 50.8 317.04 0) (effects (font (size 1.27 1.27)))) (property "Value" "TPS22917DBVR" (at 50.8 323.04 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "Package_TO_SOT_SMD:SOT-23-6" (at 50.8 320.04 0) (effects (font (size 1.27 1.27)) hide)) (property "Datasheet" "http://www.ti.com/lit/ds/symlink/tps22917.pdf" (at 50.8 320.04 0) (effects (font (size 1.27 1.27)) hide)) (property "MPN" "TPS22917DBVR" (at 50.8 320.04 0) (effects (font (size 1.27 1.27)) hide)) (property "LCSC" "C2681320" (at 50.8 320.04 0) (effects (font (size 1.27 1.27)) hide)) (pin "1" (uuid "aabe61ac-fe5f-5201-9987-760be89e10cd")) (pin "2" (uuid "c59a3feb-e0cf-5e2b-9b6d-533b783288af")) (pin "3" (uuid "a61b48e8-9f9e-5ba1-a4b8-846688e9e474")) (pin "4" (uuid "0650924d-6b9e-5771-82d0-8cdc57057a9d")) (pin "5" (uuid "fe3b048e-15ec-5ca8-b806-f048b66c6afa")) (pin "6" (uuid "61621a17-dbde-568c-89eb-86b5680c3af6")) (instances (project "totoro-rev-a" (path "/56f81134-8b47-5e3a-92fc-90f9254efb8c" (reference "U4") (unit 1)))))
   (wire (pts (xy 40.64 317.5) (xy 38.1 317.5)) (stroke (width 0) (type default)) (uuid "d0c55d66-d5fc-5f7d-8e05-fdb6718260af"))
