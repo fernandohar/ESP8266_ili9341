@@ -158,35 +158,17 @@ Regenerate the STLs with
       parts.
 - [ ] Check Wi-Fi / BLE range with the flex antenna on the top wall.
 
-## Firmware
+## Firmware changes this board needs
 
-`pio run -e totoro-rev-a` in `GameBase/` builds the game for this board; the
-pin map is in `GameBase/src/Board.h`. It compiles but has not run on a board
-yet.
-
-Done in the first pass:
-
-- [x] ESP32-S3 environment (16 MB flash, 8 MB octal PSRAM, native USB serial).
-- [x] ST7789 with IPS colour inversion, through upstream TFT_eSPI 2.5 (the
-      vendored 2.4.2 copy predates the S3). Display rail and backlight on at
-      boot.
-- [x] Capacitive touch through the FT6206 driver on its own I²C bus, with
-      controller reset. Assumes an FT6x36-family controller; the axis flips in
-      `main.cpp` may need setting once the panel is in hand.
-- [x] Sound: the existing note queue plays square waves through the I²S
-      amplifier instead of `tone()`.
-- [x] DS3231 clock (`PET_USE_RTC=1`). With no backup cell it loses the time on
-      a battery swap, and the setup screen asks again.
-
-Still to do:
-
-- [ ] WAV sound effects.
-- [ ] Deep sleep with wake on buttons, touch, step events and RTC alarm.
-- [ ] Battery level from BAT_ADC and a low-battery icon.
-- [ ] Step counting from the LSM6DSL to walk the pet.
-- [ ] Backlight dimming on BL_PWM.
-- [ ] A gesture build for the capacitive panel (the current model was trained
-      on the resistive panel).
+- New PlatformIO environment for the ESP32-S3 with this pin map.
+- TFT_eSPI: ST7789 driver, colour inversion for IPS.
+- Touch driver for the panel's capacitive controller (replaces XPT2046
+  calibration).
+- I²S WAV playback instead of `tone()`.
+- Deep sleep with wake on buttons, touch, step events and RTC alarm.
+- `PET_USE_RTC 1` with the DS3231.
+- Battery level from BAT_ADC and a low-battery icon.
+- Step counting from the LSM6DSL to walk the pet.
 
 ## Design files
 

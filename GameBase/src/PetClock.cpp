@@ -1,5 +1,4 @@
 #include "PetClock.h"
-#include "Board.h"
 
 #if PET_USE_RTC
 #include <Wire.h>
@@ -15,12 +14,8 @@ static unsigned long softMillis = 0;
 
 void PetClock::begin() {
 #if PET_USE_RTC
-#if defined(I2C_SDA_PIN)
-  Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-#else
   Wire.begin();
-#endif
-  rtcReady = rtc.begin(&Wire);
+  rtcReady = rtc.begin();
   // A DS3231 that lost power keeps counting from garbage, so it only counts as
   // set once the setup screen writes a fresh time into it.
   rtcValid = rtcReady && !rtc.lostPower();

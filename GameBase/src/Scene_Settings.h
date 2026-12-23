@@ -27,19 +27,18 @@ class Scene_Settings : public GameScene {
         return;
       }
 
+#if !defined(WOKWI_CAP_TOUCH)
       // Auto-disarm the factory-reset confirm if the second tap never comes.
       if (resetArmed && millis() > resetArmedUntilMs) {
         resetArmed = false;
         drawResetButton(bgColor());
       }
 
-#if !defined(CAP_TOUCH)
       // Physical trigger: Left button re-runs calibration even without touch.
       if (input.leftPressed) {
         calibrate();
         return;
       }
-#endif
 
       if (isTouching && !wasTouching && millis() > suppressTouchUntilMs) {
         uint16_t touchX = 0;
@@ -52,12 +51,10 @@ class Scene_Settings : public GameScene {
             return;
           }
 #endif
-#if !defined(CAP_TOUCH)
           if (inCalButton(touchX, touchY)) {
             calibrate();
             return;
           }
-#endif
           if (inResetButton(touchX, touchY)) {
             handleResetTap();
             wasTouching = isTouching;
@@ -66,6 +63,9 @@ class Scene_Settings : public GameScene {
         }
       }
       wasTouching = isTouching;
+#else
+      (void)isTouching;
+#endif
     }
 
     // Static screen: everything is drawn in initScene(), so per-frame render is a no-op.
@@ -93,7 +93,7 @@ class Scene_Settings : public GameScene {
                        GESTURE_BTN_Y + GESTURE_BTN_H / 2, 2);
 #endif
 
-#if !defined(CAP_TOUCH)
+#if !defined(WOKWI_CAP_TOUCH)
       uint16_t btnColor = rgb565(70, 130, 180);
       _tft->fillRoundRect(BTN_X, BTN_Y, BTN_W, BTN_H, 8, btnColor);
       _tft->drawRoundRect(BTN_X, BTN_Y, BTN_W, BTN_H, 8, TFT_WHITE);
@@ -216,7 +216,7 @@ class Scene_Settings : public GameScene {
 #endif
     }
 
-#if !defined(CAP_TOUCH)
+#if !defined(WOKWI_CAP_TOUCH)
     bool inCalButton(uint16_t x, uint16_t y) {
       return x >= BTN_X && x < (BTN_X + BTN_W) && y >= BTN_Y && y < (BTN_Y + BTN_H);
     }

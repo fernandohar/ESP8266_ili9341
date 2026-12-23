@@ -7,10 +7,10 @@
 #include "SpriteAsset.h"
 #include "SoundPlayer.h"
 #include "pitches.h"
-#include "Board.h"
 #define MAX_AVATAR 50
 #define SCREENWIDTH 240
 #define SCREENHEIGHT 320
+#define SPEAKER_PIN 16 //D0 - GPIO16
 
 // Both the logging and the inference build need the gesture sampler running. Derived
 // here rather than in GameSceneManager.h so that GameScene.cpp sees it too - the

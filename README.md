@@ -72,8 +72,6 @@ This project currently targets **ESP32 + ILI9341 TFT + touch panel**:
 - **Simulator build:** `esp32-wroom`
   - Display: Wokwi virtual ILI9341
   - Touch: FT6206 capacitive touch emulation (I2C)
-- **Rev A handheld build:** `totoro-rev-a` (custom board in `hardware/`)
-  - ESP32-S3, 2.0" ST7789 IPS display, capacitive touch, I2S speaker, DS3231 clock
 
 For wiring, calibration, and full platform notes, see:
 
