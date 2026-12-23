@@ -106,7 +106,7 @@ never sleeps.
 
 ## Mechanical concept
 
-Target case: about **48 × 72 × 23 mm**, 3D printed. From front to back:
+Target case: about **48 × 72 × 24 mm**, 3D printed. From front to back:
 
 1. Front shell with the screen window and three button caps below it.
 2. Screen + touch panel, 35 × 49 × 3.6 mm, glued or clipped into the front shell.
@@ -121,6 +121,27 @@ The flex antenna sticks to the inside of the top case wall, beside the USB-C
 opening, clear of the batteries and the screen's metal frame. Its cable plugs
 into the module's U.FL socket.
 
+### Case files
+
+`case/totoro_case.scad` is a parametric OpenSCAD model built from the board's
+coordinates; `case/stl/` holds the exported parts:
+
+| Part | Print | Notes |
+|---|---|---|
+| `totoro-front.stl` | Front face down | Screen window with a chamfer, button guides, two M2 bosses for the board, USB-C slot in the top wall |
+| `totoro-back.stl` | Back face down | Battery bay, speaker pocket and grille, the screw columns |
+| `totoro-door.stl` | Outside face down | Top hook plus one screw |
+| `totoro-caps.stl` | Flange down | Three button caps |
+
+Hardware: 2 × M2×18 self-tapping pan-head screws (back shell → board →
+front bosses), 1 × M2×5 for the door, a 1511 micro speaker (15 × 11 × 3.5 mm,
+8 Ω 1 W) glued into its pocket, and a stick-on 2.4 GHz flex antenna with a U.FL
+lead. Order the board at **1.0 mm** thickness; the case assumes it.
+
+Regenerate the STLs with
+`openscad -D 'part="front"' -o case/stl/totoro-front.stl case/totoro_case.scad`
+(and `back`, `door`, `caps`).
+
 ## Verify before ordering
 
 - [ ] Order the ER-TFT020-3 + ER-TPC020-3 and confirm the flex cables' contact
@@ -132,7 +153,10 @@ into the module's U.FL socket.
 - [ ] In JLC's placement preview, check the rotation of every part, especially
       the USB-C socket, the SOT-23 parts and the ESP32 module; KiCad's zero
       rotation doesn't always match JLC's.
-- [ ] Check the antenna keep-out against the final case.
+- [ ] Print the case and check the screen window position and the holder
+      height (`VIEW_TOP`, `VIEW` and `HOLDER_H` in the model) against the real
+      parts.
+- [ ] Check Wi-Fi / BLE range with the flex antenna on the top wall.
 
 ## Firmware changes this board needs
 
