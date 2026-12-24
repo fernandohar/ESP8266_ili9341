@@ -16,7 +16,7 @@ BOARD_W = 44;  BOARD_H = 68;  BOARD_T = 1.0;  BOARD_R = 3;
 BOARD_HOLES = [[3, 65], [41, 65]];          // M2, bottom corners
 // PTS645: LEFT | MODE | HOME | RIGHT — gentle arc along bottom edge
 // Gentle arc: outer buttons sit slightly lower (larger y) than the centre pair.
-BUTTONS = [[6.0, 58.6], [15.0, 57.8], [29.0, 57.8], [38.0, 58.6]];
+BUTTONS = [[6.0, 58.6], [16.2, 57.8], [28.5, 57.8], [39.5, 58.6]];
 BUTTON_TOP = 4.3;                           // actuator top above the board
 USB = [22, 1.63];                           // x centre, z centre of the socket
 HOLDER = [2.875, 1.0, 41.125, 54.4];        // Keystone 2479 footprint on the back
